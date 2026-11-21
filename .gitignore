@@ -1,0 +1,8 @@
+bin/
+obj/
+/packages/
+riderModule.iml
+/_ReSharper.Caches/
+# macOS metadata (when editing from a Mac)
+._*
+.DS_Store

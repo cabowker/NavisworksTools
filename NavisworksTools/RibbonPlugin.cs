@@ -1,0 +1,62 @@
+﻿using System;
+using System.Windows;
+using Autodesk.Navisworks.Api;
+using Autodesk.Navisworks.Api.Clash;
+using Autodesk.Navisworks.Api.Plugins;
+
+namespace NavisworksClashGrouping
+{
+    [Plugin("ClashGroupingRibbon", "ValorVDC", DisplayName = "Clash Grouping Tools")]
+    [RibbonLayout("ClashGroupingRibbon.xml")]
+    [RibbonTab("ID_ClashGroupTab", DisplayName = "BIM Tools")]
+    [Command("CMD_SelectAndGroup",
+        Icon = "Resources\\mando-32.png",
+        LargeIcon = "Resources\\mando-32.png",
+        DisplayName = "Select && Group Clashes",
+        ToolTip = "Box-select model items in the view, then group their clash results")]
+    [Command("CMD_GroupClashes",
+        Icon = "Resources\\mando-32.png",
+        LargeIcon = "Resources\\mando-32.png",
+        DisplayName = "Group Clashes",
+        ToolTip = "Show or hide the Clash Grouper pane")]
+    public class ClashGroupingRibbonPlugin : CommandHandlerPlugin
+    {
+        public override int ExecuteCommand(string commandId, params string[] parameters)
+        {
+            switch (commandId)
+            {
+                case "CMD_SelectAndGroup":
+                    Logger.Info("CMD_SelectAndGroup invoked.");
+                    try
+                    {
+                        SelectAndGroupCoordinator.Start();
+                    }
+                    catch (Exception ex)
+                    {
+                        Logger.Error("Error starting Select & Group workflow.", ex);
+                        MessageBox.Show($"Could not start workflow:\n{ex.Message}", "Error",
+                            MessageBoxButton.OK, MessageBoxImage.Error);
+                    }
+
+                    break;
+
+                case "CMD_GroupClashes":
+                    Logger.Info("CMD_GroupClashes invoked.");
+                    try
+                    {
+                        ClashGrouperPane.Toggle();
+                    }
+                    catch (Exception ex)
+                    {
+                        Logger.Error("Error opening the Clash Grouper pane.", ex);
+                        MessageBox.Show($"Could not open the Clash Grouper pane:\n{ex.Message}", "Error",
+                            MessageBoxButton.OK, MessageBoxImage.Error);
+                    }
+
+                    break;
+            }
+
+            return 0;
+        }
+    }
+}

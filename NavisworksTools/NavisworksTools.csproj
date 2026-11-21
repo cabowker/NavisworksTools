@@ -1,0 +1,149 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>net48</TargetFramework>
+        <UseWPF>true</UseWPF>
+        <UseWindowsForms>true</UseWindowsForms>
+        <LangVersion>latest</LangVersion>
+        <RootNamespace>NavisworksClashGrouping</RootNamespace>
+        <AssemblyName>NavisworksTools</AssemblyName>
+        <ProjectGuid>{962A3007-68F3-41D0-8046-7658764D8F22}</ProjectGuid>
+        <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+
+        <NavisYear Condition="'$(NavisYear)' == ''">2026</NavisYear>
+        <OutputPath>bin\$(NavisYear)\$(Configuration)\</OutputPath>
+        <DefineConstants>$(DefineConstants);NAVIS_$(NavisYear)</DefineConstants>
+    </PropertyGroup>
+
+    <!-- Ribbon layout XML (copied next to the DLL during build) -->
+
+    <ItemGroup Condition="'$(NavisYear)' == '2024'">
+        <Reference Include="Autodesk.Navisworks.Api">
+            <HintPath>$(NavisInstallDir_2024)\Autodesk.Navisworks.Api.dll</HintPath>
+            <Private>false</Private>
+        </Reference>
+        <Reference Include="Autodesk.Navisworks.Clash">
+            <HintPath>$(NavisInstallDir_2024)\Autodesk.Navisworks.Clash.dll</HintPath>
+            <Private>false</Private>
+        </Reference>
+        <Reference Include="Autodesk.Navisworks.ComApi">
+            <HintPath>$(NavisInstallDir_2024)\Autodesk.Navisworks.ComApi.dll</HintPath>
+            <Private>false</Private>
+        </Reference>
+        <Reference Include="Autodesk.Navisworks.Interop.ComApi">
+            <HintPath>$(NavisInstallDir_2024)\Autodesk.Navisworks.Interop.ComApi.dll</HintPath>
+            <Private>false</Private>
+        </Reference>
+    </ItemGroup>
+
+    <ItemGroup Condition="'$(NavisYear)' == '2025'">
+        <Reference Include="Autodesk.Navisworks.Api">
+            <HintPath>$(NavisInstallDir_2025)\Autodesk.Navisworks.Api.dll</HintPath>
+            <Private>false</Private>
+        </Reference>
+        <Reference Include="Autodesk.Navisworks.Clash">
+            <HintPath>$(NavisInstallDir_2025)\Autodesk.Navisworks.Clash.dll</HintPath>
+            <Private>false</Private>
+        </Reference>
+        <Reference Include="Autodesk.Navisworks.ComApi">
+            <HintPath>$(NavisInstallDir_2025)\Autodesk.Navisworks.ComApi.dll</HintPath>
+            <Private>false</Private>
+        </Reference>
+        <Reference Include="Autodesk.Navisworks.Interop.ComApi">
+            <HintPath>$(NavisInstallDir_2025)\Autodesk.Navisworks.Interop.ComApi.dll</HintPath>
+            <Private>false</Private>
+        </Reference>
+    </ItemGroup>
+
+    <ItemGroup Condition="'$(NavisYear)' == '2026'">
+        <Reference Include="Autodesk.Navisworks.Api">
+            <HintPath>$(NavisInstallDir_2026)\Autodesk.Navisworks.Api.dll</HintPath>
+            <Private>false</Private>
+        </Reference>
+        <Reference Include="Autodesk.Navisworks.Clash">
+            <HintPath>$(NavisInstallDir_2026)\Autodesk.Navisworks.Clash.dll</HintPath>
+            <Private>false</Private>
+        </Reference>
+        <Reference Include="Autodesk.Navisworks.ComApi">
+            <HintPath>$(NavisInstallDir_2026)\Autodesk.Navisworks.ComApi.dll</HintPath>
+            <Private>false</Private>
+        </Reference>
+        <Reference Include="Autodesk.Navisworks.Interop.ComApi">
+            <HintPath>$(NavisInstallDir_2026)\Autodesk.Navisworks.Interop.ComApi.dll</HintPath>
+            <Private>false</Private>
+        </Reference>
+        <Reference Include="AdWindows">
+            <HintPath>$(NavisInstallDir_2026)\AdWindows.dll</HintPath>
+            <Private>false</Private>
+        </Reference>
+        <Reference Include="navisworks.gui.roamer">
+            <HintPath>$(NavisInstallDir_2026)\navisworks.gui.roamer.dll</HintPath>
+            <Private>false</Private>
+        </Reference>
+    </ItemGroup>
+
+    <ItemGroup Condition="'$(NavisYear)' == '2027'">
+        <Reference Include="Autodesk.Navisworks.Api">
+            <HintPath>$(NavisInstallDir_2027)\Autodesk.Navisworks.Api.dll</HintPath>
+            <Private>false</Private>
+        </Reference>
+        <Reference Include="Autodesk.Navisworks.Clash">
+            <HintPath>$(NavisInstallDir_2027)\Autodesk.Navisworks.Clash.dll</HintPath>
+            <Private>false</Private>
+        </Reference>
+        <Reference Include="Autodesk.Navisworks.ComApi">
+            <HintPath>$(NavisInstallDir_2027)\Autodesk.Navisworks.ComApi.dll</HintPath>
+            <Private>false</Private>
+        </Reference>
+        <Reference Include="Autodesk.Navisworks.Interop.ComApi">
+            <HintPath>$(NavisInstallDir_2027)\Autodesk.Navisworks.Interop.ComApi.dll</HintPath>
+            <Private>false</Private>
+        </Reference>
+    </ItemGroup>
+
+    <ItemGroup>
+        <Reference Include="WindowsFormsIntegration" />
+        <Reference Include="System.Runtime.Serialization" />
+    </ItemGroup>
+
+    <!--
+        Deploys the plugin to Navisworks' user Plugins folder after a successful build.
+        Skips silently if the DLL is currently locked (i.e., Navisworks is open).
+    -->
+    <Target Name="DeployPlugin" AfterTargets="Build">
+        <PropertyGroup>
+            <NavisPluginDir>$(AppData)\Autodesk\Navisworks Manage $(NavisYear)\Plugins\$(AssemblyName)</NavisPluginDir>
+        </PropertyGroup>
+
+        <MakeDir Directories="$(NavisPluginDir)"               Condition="!Exists('$(NavisPluginDir)')"/>
+        <MakeDir Directories="$(NavisPluginDir)\en-US"         Condition="!Exists('$(NavisPluginDir)\en-US')"/>
+        <MakeDir Directories="$(NavisPluginDir)\en-US\Resources" Condition="!Exists('$(NavisPluginDir)\en-US\Resources')"/>
+
+        <!-- Main assembly -->
+        <Copy SourceFiles="$(OutputPath)$(AssemblyName).dll"
+              DestinationFolder="$(NavisPluginDir)"
+              SkipUnchangedFiles="true"
+              ContinueOnError="true"/>
+
+        <!-- Ribbon XML must live under en-US -->
+        <Copy SourceFiles="ClashGroupingRibbon.xml"
+              DestinationFolder="$(NavisPluginDir)\en-US"
+              SkipUnchangedFiles="true"
+              ContinueOnError="true"/>
+
+        <!-- Icons in en-US\Resources, paths relative to the ribbon XML -->
+        <Copy SourceFiles="Resources\mando-16.png"
+              DestinationFolder="$(NavisPluginDir)\en-US\Resources"
+              SkipUnchangedFiles="true"
+              ContinueOnError="true"
+              Condition="Exists('Resources\mando-16.png')"/>
+        <Copy SourceFiles="Resources\mando-32.png"
+              DestinationFolder="$(NavisPluginDir)\en-US\Resources"
+              SkipUnchangedFiles="true"
+              ContinueOnError="true"
+              Condition="Exists('Resources\mando-32.png')"/>
+
+        <Message Text="Deployed to $(NavisPluginDir)" Importance="high"/>
+    </Target>
+
+</Project>

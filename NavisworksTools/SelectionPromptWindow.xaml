@@ -1,0 +1,34 @@
+﻿<Window x:Class="NavisworksClashGrouping.SelectionPromptWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Select &amp; Group Clashes"
+        Width="380" SizeToContent="Height"
+        WindowStartupLocation="Manual"
+        ShowInTaskbar="False"
+        ResizeMode="NoResize">
+    <StackPanel Margin="12">
+        <TextBlock TextWrapping="Wrap" Margin="0,0,0,8">
+            <Run FontWeight="Bold">Box-select model items in the view.</Run>
+            <LineBreak/>
+            Drag a rectangle to pick items whose clashes you want to group,
+            then click <Run FontWeight="Bold">Group</Run>.
+        </TextBlock>
+
+        <TextBlock Margin="0,4,0,2" Text="Clash test:"/>
+        <ComboBox x:Name="CmbTests" Margin="0,0,0,8"
+                  DisplayMemberPath="DisplayName"/>
+
+        <TextBlock Margin="0,0,0,2" Text="Group name (optional):"/>
+        <TextBox x:Name="TxtGroupName" Margin="0,0,0,8"/>
+
+        <TextBlock x:Name="TxtStatus" Foreground="Gray" FontSize="11"
+                   Margin="0,0,0,8" Text="Selection: 0 item(s)"/>
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button Content="Cancel" Width="80" Margin="0,0,6,0"
+                    Click="BtnCancel_Click"/>
+            <Button Content="Group" Width="80" FontWeight="Bold"
+                    Click="BtnGroup_Click"/>
+        </StackPanel>
+    </StackPanel>
+</Window>

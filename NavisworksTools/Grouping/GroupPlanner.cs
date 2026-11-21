@@ -1,0 +1,208 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.RegularExpressions;
+using Autodesk.Navisworks.Api;
+using Autodesk.Navisworks.Api.Clash;
+
+namespace NavisworksClashGrouping.Grouping;
+
+public sealed class PlannedGroup
+{
+    public string Name { get; set; }
+    public List<ClashResult> Results { get; } = new();
+
+    /// <summary>True when a group with this name already exists and the clashes will be added to it.</summary>
+    public bool MergesExisting { get; set; }
+
+    public int Count => Results.Count;
+}
+
+/// <summary>What a rule set would do to one test. Nothing is written until it is applied.</summary>
+public sealed class GroupingPlan
+{
+    public ClashTest Test { get; set; }
+    public RuleSet RuleSet { get; set; }
+    public List<PlannedGroup> Groups { get; } = new();
+
+    /// <summary>Clashes the rules looked at (after the status filter).</summary>
+    public int Considered { get; set; }
+
+    /// <summary>Considered clashes left ungrouped because their group was below the minimum size.</summary>
+    public int BelowMinimum { get; set; }
+
+    /// <summary>Clashes skipped by the status filter.</summary>
+    public int FilteredOut { get; set; }
+
+    public int Grouped => Groups.Sum(g => g.Count);
+}
+
+public static class GroupPlanner
+{
+    public static GroupingPlan Plan(GroupingContext ctx, ClashTest test, RuleSet set)
+    {
+        var plan = new GroupingPlan { Test = test, RuleSet = set };
+
+        var candidates = set.Mode == RegroupMode.RegroupAll
+            ? AllResults(test)
+            : test.Children.OfType<ClashResult>().ToList();
+
+        var statuses = new HashSet<string>(set.Statuses ?? new List<string>(), StringComparer.OrdinalIgnoreCase);
+        var eligible = new List<ClashInfo>();
+        foreach (var r in candidates)
+        {
+            if (statuses.Count == 0 || statuses.Contains(r.Status.ToString()))
+                eligible.Add(new ClashInfo(r));
+            else
+                plan.FilteredOut++;
+        }
+        plan.Considered = eligible.Count;
+        if (eligible.Count == 0) return plan;
+
+        var defs = set.Rules ?? new List<RuleDefinition>();
+        var rules = defs.Select((d, i) => GroupingRule.Create(d, defs.Take(i).Any(x => x.Kind == RuleKind.NearestGrid))).ToList();
+        var buckets = new Dictionary<string, List<ClashResult>>(StringComparer.Ordinal);
+        Partition(ctx, eligible, rules, 0, new List<string>(), set.Separator ?? " | ", buckets, test.DisplayName);
+
+        string sep = set.Separator ?? " | ";
+        bool keep = set.Mode == RegroupMode.UngroupedOnly;
+        int min = Math.Max(1, set.MinGroupSize);
+
+        // Existing groups, keyed by name without any leading number when numbering is on.
+        var mergeInto = new Dictionary<string, string>(StringComparer.Ordinal); // base name → full existing name
+        var oldNumber = new Dictionary<string, int>(StringComparer.Ordinal);    // base name → its number
+        int highest = Math.Max(0, set.NumberStart - 1);
+        foreach (var g in test.Children.OfType<ClashResultGroup>())
+        {
+            string full = g.DisplayName ?? string.Empty;
+            string baseName = full;
+            if (set.NumberGroups && TrySplitNumber(full, out int n, out string rest))
+            {
+                baseName = rest;
+                highest = Math.Max(highest, n);
+                if (!oldNumber.ContainsKey(rest)) oldNumber[rest] = n;
+            }
+            if (keep && !mergeInto.ContainsKey(baseName)) mergeInto[baseName] = full;
+        }
+
+        var accepted = new List<(string BaseName, List<ClashResult> Results, string Existing)>();
+        foreach (var kv in buckets)
+        {
+            string baseName = string.IsNullOrWhiteSpace(set.Prefix) ? kv.Key : set.Prefix.Trim() + sep + kv.Key;
+            mergeInto.TryGetValue(baseName, out var existingName);
+
+            // A clash joining an existing group never needs to meet the minimum size.
+            if (kv.Value.Count < min && existingName == null)
+            {
+                plan.BelowMinimum += kv.Value.Count;
+                continue;
+            }
+            accepted.Add((baseName, kv.Value, existingName));
+        }
+
+        // Number new groups in reading order, continuing after the highest number already used.
+        // A group that comes back under the same name (e.g. after "Start over") keeps its number.
+        int next = highest + 1;
+        foreach (var a in accepted.OrderBy(a => a.BaseName, Comparer<string>.Create(NaturalCompare)))
+        {
+            string name = a.Existing
+                          ?? (set.NumberGroups
+                              ? FormatNumber(oldNumber.TryGetValue(a.BaseName, out int reuse) ? reuse : next++, set) + a.BaseName
+                              : a.BaseName);
+            var g = new PlannedGroup { Name = name, MergesExisting = a.Existing != null };
+            g.Results.AddRange(a.Results);
+            plan.Groups.Add(g);
+        }
+
+        plan.Groups.Sort((a, b) => NaturalCompare(a.Name, b.Name));
+        return plan;
+    }
+
+    private static readonly Regex LeadingNumber = new(@"^\s*(\d+)\s*(?:[-–—:.)]\s*|\s+)(.+)$", RegexOptions.Compiled);
+
+    /// <summary>"007 - Level 1 | E-8" → 7 and "Level 1 | E-8".</summary>
+    public static bool TrySplitNumber(string name, out int number, out string rest)
+    {
+        var m = LeadingNumber.Match(name ?? string.Empty);
+        if (m.Success && int.TryParse(m.Groups[1].Value, out number))
+        {
+            rest = m.Groups[2].Value.Trim();
+            return true;
+        }
+        number = 0;
+        rest = name;
+        return false;
+    }
+
+    public static string FormatNumber(int n, RuleSet set)
+        => n.ToString().PadLeft(Math.Max(1, set.NumberDigits), '0') + (set.NumberSeparator ?? " - ");
+
+    private static void Partition(GroupingContext ctx, List<ClashInfo> clashes, List<GroupingRule> rules,
+        int depth, List<string> path, string sep, Dictionary<string, List<ClashResult>> output, string fallbackName)
+    {
+        if (depth >= rules.Count)
+        {
+            string key = path.Count > 0 ? string.Join(sep, path) : fallbackName;
+            if (!output.TryGetValue(key, out var list)) output[key] = list = new List<ClashResult>();
+            list.AddRange(clashes.Select(c => c.Result));
+            return;
+        }
+
+        ctx.Progress?.Invoke($"Rule {depth + 1}/{rules.Count}: {clashes.Count} clash(es)…");
+        var names = rules[depth].Assign(clashes, ctx);
+
+        var subsets = new Dictionary<string, List<ClashInfo>>(StringComparer.Ordinal);
+        for (int i = 0; i < clashes.Count; i++)
+        {
+            string n = Sanitize(names[i]);
+            if (!subsets.TryGetValue(n, out var s)) subsets[n] = s = new List<ClashInfo>();
+            s.Add(clashes[i]);
+        }
+
+        foreach (var kv in subsets)
+        {
+            path.Add(kv.Key);
+            Partition(ctx, kv.Value, rules, depth + 1, path, sep, output, fallbackName);
+            path.RemoveAt(path.Count - 1);
+        }
+    }
+
+    private static string Sanitize(string s)
+    {
+        if (string.IsNullOrWhiteSpace(s)) return "(blank)";
+        s = Regex.Replace(s, @"\s+", " ").Trim();
+        return s.Length > 80 ? s.Substring(0, 77) + "…" : s;
+    }
+
+    public static List<ClashResult> AllResults(GroupItem container)
+    {
+        var list = new List<ClashResult>();
+        void Walk(GroupItem g)
+        {
+            foreach (SavedItem child in g.Children)
+            {
+                if (child is ClashResult r) list.Add(r);
+                else if (child is GroupItem sub) Walk(sub);
+            }
+        }
+        Walk(container);
+        return list;
+    }
+
+    /// <summary>Orders "Level 2" before "Level 10" and "A-3" before "A-12".</summary>
+    public static int NaturalCompare(string a, string b)
+    {
+        var ra = Regex.Split(a ?? "", @"(\d+)");
+        var rb = Regex.Split(b ?? "", @"(\d+)");
+        for (int i = 0; i < Math.Min(ra.Length, rb.Length); i++)
+        {
+            int c;
+            if (long.TryParse(ra[i], out var na) && long.TryParse(rb[i], out var nb))
+                c = na.CompareTo(nb);
+            else
+                c = string.Compare(ra[i], rb[i], StringComparison.OrdinalIgnoreCase);
+            if (c != 0) return c;
+        }
+        return ra.Length.CompareTo(rb.Length);
+    }
+}

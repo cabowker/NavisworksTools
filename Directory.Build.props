@@ -1,0 +1,12 @@
+﻿<Project>
+    <PropertyGroup>
+        <!-- Ignore macOS metadata files created when the repo is edited from a Mac -->
+        <DefaultItemExcludes>$(DefaultItemExcludes);**/._*</DefaultItemExcludes>
+
+        <!-- Adjust these paths if your installs are elsewhere -->
+        <NavisInstallDir_2024>C:\Program Files\Autodesk\Navisworks Manage 2024</NavisInstallDir_2024>
+        <NavisInstallDir_2025>C:\Program Files\Autodesk\Navisworks Manage 2025</NavisInstallDir_2025>
+        <NavisInstallDir_2026>C:\Program Files\Autodesk\Navisworks Manage 2026</NavisInstallDir_2026>
+        <NavisInstallDir_2027>C:\Program Files\Autodesk\Navisworks Manage 2027</NavisInstallDir_2027>
+    </PropertyGroup>
+</Project>

@@ -1,0 +1,31 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<RibbonControl
+        x:Uid="ClashGroupingTab"
+        xmlns="clr-namespace:Autodesk.Windows;assembly=AdWindows"
+        xmlns:wpf="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:Autodesk.Navisworks.Gui.Roamer.AIRLook;assembly=navisworks.gui.roamer">
+
+    <RibbonTab Id="ID_ClashGroupTab" Title="BIM Tools" KeyTip="BT">
+        <RibbonPanel x:Uid="RibbonPanel_ClashTools">
+            <RibbonPanelSource x:Uid="RibbonPanelSource_ClashTools" Title="Clash Tools">
+                <local:NWRibbonButton x:Uid="Button_SelectAndGroup"
+                                      Id="CMD_SelectAndGroup"
+                                      Size="Large"
+                                      LargeImage="Resources/mando-32.png"
+                                      Image="Resources/mando-16.png"
+                                      ShowText="True"
+                                      Orientation="Vertical"/>
+
+                <local:NWRibbonButton x:Uid="Button_GroupClashes"
+                                      Id="CMD_GroupClashes"
+                                      Size="Large"
+                                      LargeImage="Resources/mando-32.png"
+                                      Image="Resources/mando-16.png"
+                                      ShowText="True"
+                                      Orientation="Vertical"/>
+            </RibbonPanelSource>
+        </RibbonPanel>
+    </RibbonTab>
+
+</RibbonControl>
