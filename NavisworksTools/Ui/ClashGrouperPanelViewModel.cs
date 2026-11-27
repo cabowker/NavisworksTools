@@ -109,6 +109,8 @@ public sealed class ClashGrouperPanelViewModel : ObservableBase, IDisposable
             new() { Label = "Model pair (source files)", Make = () => R(RuleKind.ModelPair) },
             new() { Label = "Item 1 category", StartsGroup = true, Make = () => Prop(ItemSide.Item1, "Element", "Category") },
             new() { Label = "Item 2 category", Make = () => Prop(ItemSide.Item2, "Element", "Category") },
+            new() { Label = "Item 1 type", Make = () => Prop(ItemSide.Item1, "Element", "Type") },
+            new() { Label = "Item 2 type", Make = () => Prop(ItemSide.Item2, "Element", "Type") },
             new() { Label = "Item 1 system", Make = () => Prop(ItemSide.Item1, "Element", "System Name") },
             new() { Label = "Item 2 system", Make = () => Prop(ItemSide.Item2, "Element", "System Name") },
             new() { Label = "Other property…", StartsGroup = true, OpensPicker = true },

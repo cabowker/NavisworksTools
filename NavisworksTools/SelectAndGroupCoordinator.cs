@@ -68,11 +68,13 @@ namespace NavisworksClashGrouping
                 /* best effort */
             }
 
-            // Trigger Navisworks' rubber-band "Select Box" command directly.
-            // RoamerGUI_MODE_SELECT_BOX is the native command ID for this tool.
-            TryExecuteRoamerCommand("RoamerGUI_MODE_SELECT_BOX");
+            ActivateBoxSelect();
 
-            _prompt = new SelectionPromptWindow(tests);
+            var start = ResolveTest();
+            string group = CurrentClashDetectiveGroup()
+                           ?? (start != null && start.Guid == _lastTestGuid ? _lastGroupName : null);
+
+            _prompt = new SelectionPromptWindow(group);
             SetNavisworksOwner(_prompt);
             _prompt.Closed += (_, _) => Finish();
             _prompt.Show();
@@ -176,6 +178,63 @@ namespace NavisworksClashGrouping
             }
         }
 
+        /// <summary>Switches Navisworks to its rubber-band Select Box tool.</summary>
+        public static void ActivateBoxSelect()
+        {
+            // Supported API first; the internal roamer command is only a fallback.
+            try
+            {
+                var doc = Autodesk.Navisworks.Api.Application.ActiveDocument;
+                if (doc != null)
+                {
+                    doc.Tool.Value = Tool.SelectBox;
+                    if (doc.Tool.Value == Tool.SelectBox) return;
+                }
+            }
+            catch (Exception ex)
+            {
+                Logger.Error("Setting the Select Box tool failed.", ex);
+            }
+            TryExecuteRoamerCommand("RoamerGUI_MODE_SELECT_BOX");
+        }
+
+        // Remembered for the rest of the Navisworks session.
+        private static Guid _lastTestGuid;
+        private static string _lastGroupName;
+
+        /// <summary>The test currently open in Clash Detective, or Guid.Empty.</summary>
+        private static Guid CurrentClashDetectiveTest()
+        {
+            try
+            {
+                return Autodesk.Navisworks.Api.Interop.ClashCurrentIssue.CurrentTest is SavedItem t ? t.Guid : Guid.Empty;
+            }
+            catch (Exception ex)
+            {
+                Logger.Error("Reading Clash Detective's current test failed.", ex);
+                return Guid.Empty;
+            }
+        }
+
+        /// <summary>The group selected in Clash Detective (or the group of the selected clash), if any.</summary>
+        private static string CurrentClashDetectiveGroup()
+        {
+            try
+            {
+                return Autodesk.Navisworks.Api.Interop.ClashCurrentIssue.CurrentIssue switch
+                {
+                    ClashResultGroup g => g.DisplayName,
+                    ClashResult r when r.Parent is ClashResultGroup pg => pg.DisplayName,
+                    _ => null,
+                };
+            }
+            catch (Exception ex)
+            {
+                Logger.Error("Reading Clash Detective's current clash failed.", ex);
+                return null;
+            }
+        }
+
         private static List<ClashTest> GetTests(Document doc)
         {
             try
@@ -190,69 +249,90 @@ namespace NavisworksClashGrouping
         }
 
         /// <summary>
-        /// Called by the prompt window when the user clicks "Group".
-        /// Returns the number of clash results placed into the new group.
+        /// The test to group into: the one open in Clash Detective, else the one used
+        /// last, else the first test. Read fresh each time so it follows Clash Detective.
         /// </summary>
-        public static int GroupSelectionForTest(ClashTest test, string groupName)
+        public static TestChoice ResolveTest()
         {
             var doc = Autodesk.Navisworks.Api.Application.ActiveDocument;
-            if (doc == null) return 0;
+            if (doc == null) return null;
+            var tests = GetTests(doc);
+            var current = CurrentClashDetectiveTest();
+            var t = tests.FirstOrDefault(x => x.Guid == current)
+                    ?? tests.FirstOrDefault(x => x.Guid == _lastTestGuid)
+                    ?? tests.FirstOrDefault();
+            return t == null ? null : new TestChoice(t.Guid, t.DisplayName);
+        }
 
-            // Build the set of selected ModelItems (including descendants),
-            // because clash results often point to leaf geometry while the user
-            // may have picked a parent (e.g. a whole pipe assembly).
-            var selected = new HashSet<ModelItem>();
-            foreach (var root in doc.CurrentSelection.SelectedItems)
-            {
-                selected.Add(root);
-                foreach (var d in root.DescendantsAndSelf)
-                    selected.Add(d);
-            }
+        /// <summary>Looks up a test by GUID each time; test objects are replaced when tests run.</summary>
+        private static ClashTest LiveTest(Document doc, Guid testGuid)
+            => GetTests(doc).FirstOrDefault(t => t.Guid == testGuid);
 
-            if (selected.Count == 0) return 0;
+        /// <summary>Names of the groups already in a test, for the group-name dropdown.</summary>
+        public static List<string> GroupNames(Guid testGuid)
+        {
+            var doc = Autodesk.Navisworks.Api.Application.ActiveDocument;
+            var test = doc == null ? null : LiveTest(doc, testGuid);
+            if (test == null) return new List<string>();
+            return test.Children.OfType<ClashResultGroup>()
+                .Select(g => g.DisplayName)
+                .Distinct()
+                .OrderBy(n => n, Comparer<string>.Create(GroupPlanner.NaturalCompare))
+                .ToList();
+        }
 
+        /// <summary>Clashes in the test that involve any of the items (or anything inside them).</summary>
+        public static List<ClashResult> MatchingClashes(Guid testGuid, IEnumerable<ModelItem> items)
+        {
+            var doc = Autodesk.Navisworks.Api.Application.ActiveDocument;
+            var test = doc == null ? null : LiveTest(doc, testGuid);
+            var picked = new HashSet<ModelItem>(items);
             var matches = new List<ClashResult>();
-            CollectMatchingResults(test, selected, matches);
+            if (test == null || picked.Count == 0) return matches;
 
+            foreach (var r in GroupPlanner.AllResults(test))
+                if (TouchesSelection(r.Item1, picked) || TouchesSelection(r.Item2, picked))
+                    matches.Add(r);
+            return matches;
+        }
+
+        /// <summary>
+        /// Called by the prompt's Group button. Puts every clash touching the items into
+        /// the named group (creating it, or adding to it if it exists). Returns the count.
+        /// </summary>
+        public static int GroupItems(Guid testGuid, string groupName, IEnumerable<ModelItem> items)
+        {
+            var doc = Autodesk.Navisworks.Api.Application.ActiveDocument;
+            var test = doc == null ? null : LiveTest(doc, testGuid);
+            if (test == null) throw new InvalidOperationException("That clash test no longer exists.");
+
+            var matches = MatchingClashes(testGuid, items);
             if (matches.Count == 0) return 0;
 
             ClashGroupWriter.AddToGroup(doc, test, matches, groupName);
+            _lastTestGuid = testGuid;
+            _lastGroupName = groupName;
             return matches.Count;
         }
 
-        private static void CollectMatchingResults(SavedItem container,
-            HashSet<ModelItem> selectedItems, List<ClashResult> matches)
+        /// <summary>True if the item is one of the picked items or sits inside one (e.g. a picked pipe run).</summary>
+        private static bool TouchesSelection(ModelItem item, HashSet<ModelItem> picked)
         {
-            if (container is GroupItem g)
-            {
-                foreach (SavedItem child in g.Children)
-                    CollectMatchingResults(child, selectedItems, matches);
-                return;
-            }
-
-            if (container is ClashResult cr)
-            {
-                if (TouchesSelection(cr.Item1, selectedItems) ||
-                    TouchesSelection(cr.Item2, selectedItems))
-                {
-                    matches.Add(cr);
-                }
-            }
-        }
-
-        private static bool TouchesSelection(ModelItem? item, HashSet<ModelItem> selectedItems)
-        {
-            if (item == null) return false;
-            if (selectedItems.Contains(item)) return true;
-
-            var parent = item.Parent;
-            while (parent != null)
-            {
-                if (selectedItems.Contains(parent)) return true;
-                parent = parent.Parent;
-            }
-
+            for (var cur = item; cur != null; cur = cur.Parent)
+                if (picked.Contains(cur)) return true;
             return false;
         }
+
+        /// <summary>Remembers the test chosen in the prompt even if nothing gets grouped.</summary>
+        public static void RememberTest(Guid testGuid) => _lastTestGuid = testGuid;
+    }
+
+    /// <summary>A clash test as shown in the prompt: GUID and name only, never a live object.</summary>
+    public sealed class TestChoice
+    {
+        public Guid Guid { get; }
+        public string DisplayName { get; }
+        public TestChoice(Guid guid, string name) { Guid = guid; DisplayName = name; }
+        public override string ToString() => DisplayName;
     }
 }

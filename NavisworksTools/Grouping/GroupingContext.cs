@@ -132,17 +132,28 @@ public sealed class GroupingContext
     /// </summary>
     public ModelItem ElementOwner(ModelItem item)
     {
-        var cur = item;
-        while (cur != null)
+        if (item == null) return null;
+        if (_ownerCache.TryGetValue(item, out var cached)) return cached;
+
+        var owner = item;
+        for (var cur = item; cur != null; cur = cur.Parent)
         {
             if (cur.PropertyCategories.FindCategoryByDisplayName("Element") != null ||
                 cur.PropertyCategories.FindCategoryByDisplayName("Element ID") != null ||
                 cur.PropertyCategories.FindCategoryByDisplayName("IFC") != null)
-                return cur;
-            cur = cur.Parent;
+            {
+                owner = cur;
+                break;
+            }
         }
-        return item;
+        _ownerCache[item] = owner;
+        return owner;
     }
+
+    private readonly Dictionary<ModelItem, ModelItem> _ownerCache = new();
+
+    /// <summary>Property lists already scanned, keyed by the set of tests. Cleared with the context.</summary>
+    public Dictionary<string, List<PropertyChoice>> CatalogCache { get; } = new();
 
     // ── Properties ───────────────────────────────────────────────────────
 

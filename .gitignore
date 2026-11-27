@@ -6,3 +6,6 @@ riderModule.iml
 # macOS metadata (when editing from a Mac)
 ._*
 .DS_Store
+# IDE / per-user files
+.idea/
+*.DotSettings.user
