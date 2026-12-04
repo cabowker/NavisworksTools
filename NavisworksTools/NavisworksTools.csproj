@@ -10,6 +10,11 @@
         <ProjectGuid>{962A3007-68F3-41D0-8046-7658764D8F22}</ProjectGuid>
         <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
 
+        <!-- Builds against the newest Navisworks installed on this PC, unless -p:NavisYear=YYYY is given. -->
+        <NavisYear Condition="'$(NavisYear)' == '' and Exists('$(NavisInstallDir_2027)\Autodesk.Navisworks.Api.dll')">2027</NavisYear>
+        <NavisYear Condition="'$(NavisYear)' == '' and Exists('$(NavisInstallDir_2026)\Autodesk.Navisworks.Api.dll')">2026</NavisYear>
+        <NavisYear Condition="'$(NavisYear)' == '' and Exists('$(NavisInstallDir_2025)\Autodesk.Navisworks.Api.dll')">2025</NavisYear>
+        <NavisYear Condition="'$(NavisYear)' == '' and Exists('$(NavisInstallDir_2024)\Autodesk.Navisworks.Api.dll')">2024</NavisYear>
         <NavisYear Condition="'$(NavisYear)' == ''">2026</NavisYear>
         <OutputPath>bin\$(NavisYear)\$(Configuration)\</OutputPath>
         <DefineConstants>$(DefineConstants);NAVIS_$(NavisYear)</DefineConstants>

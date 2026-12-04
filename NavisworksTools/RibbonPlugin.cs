@@ -19,6 +19,11 @@ namespace NavisworksClashGrouping
         LargeIcon = "Resources\\mando-32.png",
         DisplayName = "Group Clashes",
         ToolTip = "Show or hide the Clash Grouper pane")]
+    [Command("CMD_ExportClashes",
+        Icon = "Resources\\mando-32.png",
+        LargeIcon = "Resources\\mando-32.png",
+        DisplayName = "Export Clashes",
+        ToolTip = "Export the elements of chosen clashes to XML, for building 3D views in Revit")]
     public class ClashGroupingRibbonPlugin : CommandHandlerPlugin
     {
         public override int ExecuteCommand(string commandId, params string[] parameters)
@@ -50,6 +55,21 @@ namespace NavisworksClashGrouping
                     {
                         Logger.Error("Error opening the Clash Grouper pane.", ex);
                         MessageBox.Show($"Could not open the Clash Grouper pane:\n{ex.Message}", "Error",
+                            MessageBoxButton.OK, MessageBoxImage.Error);
+                    }
+
+                    break;
+
+                case "CMD_ExportClashes":
+                    Logger.Info("CMD_ExportClashes invoked.");
+                    try
+                    {
+                        Export.ClashExportWindow.ShowWindow();
+                    }
+                    catch (Exception ex)
+                    {
+                        Logger.Error("Error opening Export Clashes.", ex);
+                        MessageBox.Show($"Could not open Export Clashes:\n{ex.Message}", "Error",
                             MessageBoxButton.OK, MessageBoxImage.Error);
                     }
 
