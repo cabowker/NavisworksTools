@@ -10,15 +10,51 @@
         <ProjectGuid>{962A3007-68F3-41D0-8046-7658764D8F22}</ProjectGuid>
         <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
 
-        <!-- Builds against the newest Navisworks installed on this PC, unless -p:NavisYear=YYYY is given. -->
+        <!--
+            One configuration per Navisworks release, like the BIM Tools Revit add-in:
+            "Debug N27" builds a debug DLL against Navisworks 2027, "Release N24" a release
+            DLL against 2024, and so on. Plain Debug/Release (e.g. from the command line)
+            build against the newest Navisworks installed, or the one given by -p:NavisYear=YYYY.
+        -->
+        <Configurations>Debug N24;Debug N25;Debug N26;Debug N27;Release N24;Release N25;Release N26;Release N27;Debug;Release</Configurations>
+        <NavisBuild Condition="$(Configuration.StartsWith('Release'))">Release</NavisBuild>
+        <NavisBuild Condition="'$(NavisBuild)' == ''">Debug</NavisBuild>
+        <NavisYear Condition="'$(NavisYear)' == '' and $(Configuration.EndsWith(' N24'))">2024</NavisYear>
+        <NavisYear Condition="'$(NavisYear)' == '' and $(Configuration.EndsWith(' N25'))">2025</NavisYear>
+        <NavisYear Condition="'$(NavisYear)' == '' and $(Configuration.EndsWith(' N26'))">2026</NavisYear>
+        <NavisYear Condition="'$(NavisYear)' == '' and $(Configuration.EndsWith(' N27'))">2027</NavisYear>
         <NavisYear Condition="'$(NavisYear)' == '' and Exists('$(NavisInstallDir_2027)\Autodesk.Navisworks.Api.dll')">2027</NavisYear>
         <NavisYear Condition="'$(NavisYear)' == '' and Exists('$(NavisInstallDir_2026)\Autodesk.Navisworks.Api.dll')">2026</NavisYear>
         <NavisYear Condition="'$(NavisYear)' == '' and Exists('$(NavisInstallDir_2025)\Autodesk.Navisworks.Api.dll')">2025</NavisYear>
         <NavisYear Condition="'$(NavisYear)' == '' and Exists('$(NavisInstallDir_2024)\Autodesk.Navisworks.Api.dll')">2024</NavisYear>
         <NavisYear Condition="'$(NavisYear)' == ''">2026</NavisYear>
-        <OutputPath>bin\$(NavisYear)\$(Configuration)\</OutputPath>
+        <NavisDir Condition="'$(NavisYear)' == '2024'">$(NavisInstallDir_2024)</NavisDir>
+        <NavisDir Condition="'$(NavisYear)' == '2025'">$(NavisInstallDir_2025)</NavisDir>
+        <NavisDir Condition="'$(NavisYear)' == '2026'">$(NavisInstallDir_2026)</NavisDir>
+        <NavisDir Condition="'$(NavisYear)' == '2027'">$(NavisInstallDir_2027)</NavisDir>
+
+        <OutputPath>bin\$(NavisYear)\$(NavisBuild)\</OutputPath>
         <DefineConstants>$(DefineConstants);NAVIS_$(NavisYear)</DefineConstants>
     </PropertyGroup>
+
+    <!-- The SDK only applies its debug/release defaults to configurations named exactly Debug or Release. -->
+    <PropertyGroup Condition="'$(NavisBuild)' == 'Debug'">
+        <DebugSymbols>true</DebugSymbols>
+        <DebugType>full</DebugType>
+        <Optimize>false</Optimize>
+        <DefineConstants>$(DefineConstants);DEBUG;TRACE</DefineConstants>
+    </PropertyGroup>
+    <PropertyGroup Condition="'$(NavisBuild)' == 'Release'">
+        <DebugType>pdbonly</DebugType>
+        <Optimize>true</Optimize>
+        <DefineConstants>$(DefineConstants);TRACE</DefineConstants>
+    </PropertyGroup>
+
+    <!-- A clear message instead of hundreds of "Autodesk could not be found" errors. -->
+    <Target Name="CheckNavisworksInstalled" BeforeTargets="ResolveAssemblyReferences">
+        <Error Condition="!Exists('$(NavisDir)\Autodesk.Navisworks.Api.dll')"
+               Text="Navisworks Manage $(NavisYear) isn't installed at '$(NavisDir)'. Pick a configuration for a version you have installed (for example Debug N27), or fix the path in Directory.Build.props."/>
+    </Target>
 
     <!-- Ribbon layout XML (copied next to the DLL during build) -->
 

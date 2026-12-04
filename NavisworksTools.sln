@@ -4,13 +4,31 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "NavisworksTools", "Naviswor
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
-		Debug|Any CPU = Debug|Any CPU
-		Release|Any CPU = Release|Any CPU
+		Debug N24|Any CPU = Debug N24|Any CPU
+		Debug N25|Any CPU = Debug N25|Any CPU
+		Debug N26|Any CPU = Debug N26|Any CPU
+		Debug N27|Any CPU = Debug N27|Any CPU
+		Release N24|Any CPU = Release N24|Any CPU
+		Release N25|Any CPU = Release N25|Any CPU
+		Release N26|Any CPU = Release N26|Any CPU
+		Release N27|Any CPU = Release N27|Any CPU
 	EndGlobalSection
 	GlobalSection(ProjectConfigurationPlatforms) = postSolution
-		{962A3007-68F3-41D0-8046-7658764D8F22}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{962A3007-68F3-41D0-8046-7658764D8F22}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{962A3007-68F3-41D0-8046-7658764D8F22}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{962A3007-68F3-41D0-8046-7658764D8F22}.Release|Any CPU.Build.0 = Release|Any CPU
+		{962A3007-68F3-41D0-8046-7658764D8F22}.Debug N24|Any CPU.ActiveCfg = Debug N24|Any CPU
+		{962A3007-68F3-41D0-8046-7658764D8F22}.Debug N24|Any CPU.Build.0 = Debug N24|Any CPU
+		{962A3007-68F3-41D0-8046-7658764D8F22}.Debug N25|Any CPU.ActiveCfg = Debug N25|Any CPU
+		{962A3007-68F3-41D0-8046-7658764D8F22}.Debug N25|Any CPU.Build.0 = Debug N25|Any CPU
+		{962A3007-68F3-41D0-8046-7658764D8F22}.Debug N26|Any CPU.ActiveCfg = Debug N26|Any CPU
+		{962A3007-68F3-41D0-8046-7658764D8F22}.Debug N26|Any CPU.Build.0 = Debug N26|Any CPU
+		{962A3007-68F3-41D0-8046-7658764D8F22}.Debug N27|Any CPU.ActiveCfg = Debug N27|Any CPU
+		{962A3007-68F3-41D0-8046-7658764D8F22}.Debug N27|Any CPU.Build.0 = Debug N27|Any CPU
+		{962A3007-68F3-41D0-8046-7658764D8F22}.Release N24|Any CPU.ActiveCfg = Release N24|Any CPU
+		{962A3007-68F3-41D0-8046-7658764D8F22}.Release N24|Any CPU.Build.0 = Release N24|Any CPU
+		{962A3007-68F3-41D0-8046-7658764D8F22}.Release N25|Any CPU.ActiveCfg = Release N25|Any CPU
+		{962A3007-68F3-41D0-8046-7658764D8F22}.Release N25|Any CPU.Build.0 = Release N25|Any CPU
+		{962A3007-68F3-41D0-8046-7658764D8F22}.Release N26|Any CPU.ActiveCfg = Release N26|Any CPU
+		{962A3007-68F3-41D0-8046-7658764D8F22}.Release N26|Any CPU.Build.0 = Release N26|Any CPU
+		{962A3007-68F3-41D0-8046-7658764D8F22}.Release N27|Any CPU.ActiveCfg = Release N27|Any CPU
+		{962A3007-68F3-41D0-8046-7658764D8F22}.Release N27|Any CPU.Build.0 = Release N27|Any CPU
 	EndGlobalSection
 EndGlobal
