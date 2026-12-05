@@ -12,7 +12,7 @@ namespace NavisworksClashGrouping
     [Command("CMD_SelectAndGroup",
         Icon = "Resources\\mando-32.png",
         LargeIcon = "Resources\\mando-32.png",
-        DisplayName = "Select && Group Clashes",
+        DisplayName = "Select & Group",
         ToolTip = "Box-select model items in the view, then group their clash results")]
     [Command("CMD_GroupClashes",
         Icon = "Resources\\mando-32.png",
@@ -26,6 +26,12 @@ namespace NavisworksClashGrouping
         ToolTip = "Export the elements of chosen clashes to XML, for building 3D views in Revit")]
     public class ClashGroupingRibbonPlugin : CommandHandlerPlugin
     {
+        /// <summary>Runs when Navisworks loads the plugin: proves the DLL loaded even if the tab doesn't show.</summary>
+        public ClashGroupingRibbonPlugin()
+        {
+            Logger.Info($"Ribbon plugin loaded from {typeof(ClashGroupingRibbonPlugin).Assembly.Location}");
+        }
+
         public override int ExecuteCommand(string commandId, params string[] parameters)
         {
             switch (commandId)

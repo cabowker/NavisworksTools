@@ -11,7 +11,7 @@ namespace NavisworksClashGrouping;
 /// Clash Grouper as a dockable Navisworks pane, so it can sit next to Clash
 /// Detective. Toggled by the "Group Clashes" ribbon button.
 /// </summary>
-[Plugin("ClashGrouperPane", "ValorVDC", DisplayName = "Clash Grouper")]
+[Plugin("ClashGrouperPane", "ValorVDC", DisplayName = "Group Clashes")]
 [DockPanePlugin(380, 720, MinimumWidth = 320, MinimumHeight = 300, AutoScroll = false)]
 public class ClashGrouperPane : DockPanePlugin
 {

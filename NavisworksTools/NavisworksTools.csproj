@@ -148,43 +148,56 @@
     </ItemGroup>
 
     <!--
-        Deploys the plugin to Navisworks' user Plugins folder after a successful build.
-        Skips silently if the DLL is currently locked (i.e., Navisworks is open).
+        Deploys the plugin as an Autodesk app bundle after a successful build:
+
+          %AppData%\Autodesk\ApplicationPlugins\NavisworksTools.bundle\
+            PackageContents.xml          which DLL each Navisworks version loads
+            Contents\2024\NavisworksTools.dll, en-US\ClashGroupingRibbon.xml, icons
+            Contents\2027\...
+
+        Navisworks 2027 no longer loads add-ins from %AppData%\...\Navisworks Manage 2027\Plugins;
+        2024-2027 all load bundles. One bundle serves every version, and it is the format the
+        Autodesk App Store needs. Each build fills in its own year; PackageContents.xml lists
+        every year that has been built. Copies are skipped if Navisworks has the DLL locked.
     -->
     <Target Name="DeployPlugin" AfterTargets="Build">
         <PropertyGroup>
-            <NavisPluginDir>$(AppData)\Autodesk\Navisworks Manage $(NavisYear)\Plugins\$(AssemblyName)</NavisPluginDir>
+            <BundleDir>$(AppData)\Autodesk\ApplicationPlugins\$(AssemblyName).bundle</BundleDir>
+            <YearDir>$(BundleDir)\Contents\$(NavisYear)</YearDir>
+            <LegacyPluginDir>$(AppData)\Autodesk\Navisworks Manage $(NavisYear)\Plugins\$(AssemblyName)</LegacyPluginDir>
         </PropertyGroup>
 
-        <MakeDir Directories="$(NavisPluginDir)"               Condition="!Exists('$(NavisPluginDir)')"/>
-        <MakeDir Directories="$(NavisPluginDir)\en-US"         Condition="!Exists('$(NavisPluginDir)\en-US')"/>
-        <MakeDir Directories="$(NavisPluginDir)\en-US\Resources" Condition="!Exists('$(NavisPluginDir)\en-US\Resources')"/>
+        <Copy SourceFiles="$(OutputPath)$(AssemblyName).dll" DestinationFolder="$(YearDir)" SkipUnchangedFiles="true" ContinueOnError="true"/>
+        <Copy SourceFiles="$(OutputPath)$(AssemblyName).pdb" DestinationFolder="$(YearDir)" SkipUnchangedFiles="true" ContinueOnError="true"
+              Condition="Exists('$(OutputPath)$(AssemblyName).pdb')"/>
+        <!-- The ribbon layout is looked up in en-US next to the DLL; icons relative to it and to the DLL. -->
+        <Copy SourceFiles="ClashGroupingRibbon.xml" DestinationFolder="$(YearDir)\en-US" SkipUnchangedFiles="true" ContinueOnError="true"/>
+        <Copy SourceFiles="Resources\mando-16.png;Resources\mando-32.png" DestinationFolder="$(YearDir)\en-US\Resources" SkipUnchangedFiles="true" ContinueOnError="true"/>
+        <Copy SourceFiles="Resources\mando-16.png;Resources\mando-32.png" DestinationFolder="$(YearDir)\Resources" SkipUnchangedFiles="true" ContinueOnError="true"/>
 
-        <!-- Main assembly -->
-        <Copy SourceFiles="$(OutputPath)$(AssemblyName).dll"
-              DestinationFolder="$(NavisPluginDir)"
-              SkipUnchangedFiles="true"
-              ContinueOnError="true"/>
+        <!--
+            Navisworks series codes: 2024 = Nw21, 2025 = Nw22, 2026 = Nw23, 2027 = Nw24.
+            Roamer.exe skips any ComponentEntry without BOTH ModuleName and AppType ("ManagedPlugin"
+            for a .NET plugin); a bundle with no usable entry is ignored silently.
+        -->
+        <ItemGroup>
+            <BundleYear Include="2024" Series="Nw21" Condition="Exists('$(BundleDir)\Contents\2024\$(AssemblyName).dll')"/>
+            <BundleYear Include="2025" Series="Nw22" Condition="Exists('$(BundleDir)\Contents\2025\$(AssemblyName).dll')"/>
+            <BundleYear Include="2026" Series="Nw23" Condition="Exists('$(BundleDir)\Contents\2026\$(AssemblyName).dll')"/>
+            <BundleYear Include="2027" Series="Nw24" Condition="Exists('$(BundleDir)\Contents\2027\$(AssemblyName).dll')"/>
+            <BundleLine Include="&lt;%3Fxml version=&quot;1.0&quot; encoding=&quot;utf-8&quot;%3F&gt;"/>
+            <BundleLine Include="&lt;ApplicationPackage SchemaVersion=&quot;1.0&quot; AutodeskProduct=&quot;Navisworks&quot; ProductType=&quot;Application&quot; Name=&quot;NavisworksTools&quot; Description=&quot;Clash grouping and clash export for Navisworks Manage&quot; AppVersion=&quot;1.0.0&quot; FriendlyVersion=&quot;1.0.0&quot; Author=&quot;ValorVDC&quot; ProductCode=&quot;{34E348A0-D00B-4462-83EF-5DFE97DC38B1}&quot; UpgradeCode=&quot;{F2F5B6EC-9F78-42C3-98BF-174FD609529C}&quot;&gt;"/>
+            <BundleLine Include="  &lt;CompanyDetails Name=&quot;ValorVDC&quot; /&gt;"/>
+            <BundleLine Include="  &lt;RuntimeRequirements OS=&quot;Win64&quot; Platform=&quot;NAVMAN&quot; SeriesMin=&quot;Nw21&quot; SeriesMax=&quot;Nw24&quot; /&gt;"/>
+            <BundleLine Include="  &lt;Components Description=&quot;Navisworks Manage %(BundleYear.Identity)&quot;&gt;&lt;RuntimeRequirements OS=&quot;Win64&quot; Platform=&quot;NAVMAN&quot; SeriesMin=&quot;%(BundleYear.Series)&quot; SeriesMax=&quot;%(BundleYear.Series)&quot; /&gt;&lt;ComponentEntry AppName=&quot;NavisworksTools&quot; Version=&quot;1.0.0&quot; AppType=&quot;ManagedPlugin&quot; ModuleName=&quot;./Contents/%(BundleYear.Identity)/$(AssemblyName).dll&quot; AppDescription=&quot;Clash grouping and clash export&quot; /&gt;&lt;/Components&gt;"/>
+            <BundleLine Include="&lt;/ApplicationPackage&gt;"/>
+        </ItemGroup>
+        <WriteLinesToFile File="$(BundleDir)\PackageContents.xml" Lines="@(BundleLine)" Overwrite="true" WriteOnlyWhenDifferent="true" ContinueOnError="true"/>
 
-        <!-- Ribbon XML must live under en-US -->
-        <Copy SourceFiles="ClashGroupingRibbon.xml"
-              DestinationFolder="$(NavisPluginDir)\en-US"
-              SkipUnchangedFiles="true"
-              ContinueOnError="true"/>
+        <!-- Remove the old per-version deploy so 2024 doesn't load the plugin twice. -->
+        <RemoveDir Directories="$(LegacyPluginDir)" Condition="Exists('$(LegacyPluginDir)')" ContinueOnError="true"/>
 
-        <!-- Icons in en-US\Resources, paths relative to the ribbon XML -->
-        <Copy SourceFiles="Resources\mando-16.png"
-              DestinationFolder="$(NavisPluginDir)\en-US\Resources"
-              SkipUnchangedFiles="true"
-              ContinueOnError="true"
-              Condition="Exists('Resources\mando-16.png')"/>
-        <Copy SourceFiles="Resources\mando-32.png"
-              DestinationFolder="$(NavisPluginDir)\en-US\Resources"
-              SkipUnchangedFiles="true"
-              ContinueOnError="true"
-              Condition="Exists('Resources\mando-32.png')"/>
-
-        <Message Text="Deployed to $(NavisPluginDir)" Importance="high"/>
+        <Message Text="Deployed Navisworks $(NavisYear) build to $(BundleDir)" Importance="high"/>
     </Target>
 
 </Project>
