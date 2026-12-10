@@ -24,6 +24,17 @@ public class ClashTestItem : INotifyPropertyChanged
     public bool HasNew => NewCount > 0;
     public bool HasNoResults => TotalCount == 0;
 
+    /// <summary>The grouping remembered for this test, e.g. "Level › Grid"; empty when none.</summary>
+    public string Remembered { get; private set; } = "";
+    public bool HasMemory => Remembered.Length > 0;
+
+    public void SetMemory(string text)
+    {
+        Remembered = text ?? "";
+        OnPropertyChanged(nameof(Remembered));
+        OnPropertyChanged(nameof(HasMemory));
+    }
+
     private bool _isSelected;
     public bool IsSelected
     {

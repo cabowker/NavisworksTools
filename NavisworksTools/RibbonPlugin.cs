@@ -10,20 +10,30 @@ namespace NavisworksClashGrouping
     [RibbonLayout("ClashGroupingRibbon.xml")]
     [RibbonTab("ID_ClashGroupTab", DisplayName = "BIM Tools")]
     [Command("CMD_SelectAndGroup",
-        Icon = "Resources\\mando-32.png",
-        LargeIcon = "Resources\\mando-32.png",
-        DisplayName = "Select & Group",
+        Icon = "Resources\\SelectAndGroupButton.png",
+        LargeIcon = "Resources\\SelectAndGroupButton.png",
+        DisplayName = "Select N\nGroup",
         ToolTip = "Box-select model items in the view, then group their clash results")]
     [Command("CMD_GroupClashes",
-        Icon = "Resources\\mando-32.png",
-        LargeIcon = "Resources\\mando-32.png",
-        DisplayName = "Group Clashes",
+        Icon = "Resources\\GroupClashesButton.png",
+        LargeIcon = "Resources\\GroupClashesButton.png",
+        DisplayName = "Group\nClashes",
         ToolTip = "Show or hide the Clash Grouper pane")]
     [Command("CMD_ExportClashes",
         Icon = "Resources\\mando-32.png",
         LargeIcon = "Resources\\mando-32.png",
-        DisplayName = "Export Clashes",
+        DisplayName = "Export\nClashes",
         ToolTip = "Export the elements of chosen clashes to XML, for building 3D views in Revit")]
+    [Command("CMD_RunAllClashes",
+        Icon = "Resources\\mando-32.png",
+        LargeIcon = "Resources\\mando-32.png",
+        DisplayName = "Run All Clashes",
+        ToolTip = "Re-run every Clash Detective test and show what changed")]
+    [Command("CMD_ClashMatrix",
+        Icon = "Resources\\ClashMatrixButton.png",
+        LargeIcon = "Resources\\ClashMatrixButton.png",
+        DisplayName = "Clash\nMatrix",
+        ToolTip = "Build and update clash tests from a trade-by-trade matrix of selection sets")]
     public class ClashGroupingRibbonPlugin : CommandHandlerPlugin
     {
         /// <summary>Runs when Navisworks loads the plugin: proves the DLL loaded even if the tab doesn't show.</summary>
@@ -61,6 +71,36 @@ namespace NavisworksClashGrouping
                     {
                         Logger.Error("Error opening the Clash Grouper pane.", ex);
                         MessageBox.Show($"Could not open the Clash Grouper pane:\n{ex.Message}", "Error",
+                            MessageBoxButton.OK, MessageBoxImage.Error);
+                    }
+
+                    break;
+
+                case "CMD_RunAllClashes":
+                    Logger.Info("CMD_RunAllClashes invoked.");
+                    try
+                    {
+                        RunAllClashes.Run();
+                    }
+                    catch (Exception ex)
+                    {
+                        Logger.Error("Error running all clash tests.", ex);
+                        MessageBox.Show($"Could not run the clash tests:\n{ex.Message}", "Error",
+                            MessageBoxButton.OK, MessageBoxImage.Error);
+                    }
+
+                    break;
+
+                case "CMD_ClashMatrix":
+                    Logger.Info("CMD_ClashMatrix invoked.");
+                    try
+                    {
+                        Matrix.ClashMatrixWindow.ShowWindow();
+                    }
+                    catch (Exception ex)
+                    {
+                        Logger.Error("Error opening Clash Matrix.", ex);
+                        MessageBox.Show($"Could not open Clash Matrix:\n{ex.Message}", "Error",
                             MessageBoxButton.OK, MessageBoxImage.Error);
                     }
 

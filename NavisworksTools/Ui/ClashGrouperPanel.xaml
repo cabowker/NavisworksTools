@@ -117,6 +117,9 @@
                     </Border.Style>
                     <TextBlock Text="{Binding Message}" TextWrapping="Wrap"/>
                 </Border>
+                <CheckBox IsChecked="{Binding RememberRules}" Margin="0,0,0,8"
+                          Content="Remember these rules for the ticked tests"
+                          ToolTip="Saved in the model. Ticking only that test loads them again, and Run All Clashes groups new clashes the same way."/>
                 <DockPanel>
                     <Button DockPanel.Dock="Left" Style="{StaticResource Flat}" Command="{Binding ToggleMoreCommand}">
                         <StackPanel Orientation="Horizontal">
@@ -164,7 +167,14 @@
                                             <TextBlock DockPanel.Dock="Right" Text="{Binding Summary}" Margin="8,0,0,0"
                                                        Style="{StaticResource Hint}" TextWrapping="NoWrap" VerticalAlignment="Center"/>
                                             <CheckBox IsChecked="{Binding IsSelected}" VerticalContentAlignment="Center">
-                                                <TextBlock Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis"/>
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis"/>
+                                                    <TextBlock Foreground="{StaticResource Accent}" FontSize="11" TextTrimming="CharacterEllipsis"
+                                                               Visibility="{Binding HasMemory, Converter={StaticResource Vis}}"
+                                                               ToolTip="Remembered grouping. Tick only this test to load it; Run All Clashes groups its new clashes this way.">
+                                                        <Run Text="Remembers:"/> <Run Text="{Binding Remembered, Mode=OneWay}"/>
+                                                    </TextBlock>
+                                                </StackPanel>
                                             </CheckBox>
                                         </DockPanel>
                                     </Border>
@@ -468,6 +478,9 @@
                         <Button Style="{StaticResource Flat}" HorizontalAlignment="Left" Margin="0,12,0,0"
                                 Foreground="#FFB42318" Command="{Binding UngroupCommand}"
                                 Content="Ungroup all clashes in the ticked tests…"/>
+                        <Button Style="{StaticResource Flat}" HorizontalAlignment="Left" Margin="0,8,0,0"
+                                Command="{Binding ForgetCommand}"
+                                Content="Forget the remembered rules for the ticked tests"/>
                     </StackPanel>
                 </Border>
 

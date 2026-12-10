@@ -132,6 +132,7 @@ public sealed class ClashGrouperPanelViewModel : ObservableBase, IDisposable
         ChangePropertyCommand = new RelayCommand<RuleChip>(ChangeProperty);
         GroupCommand = new RelayCommand(OnGroup, () => CanApply && !_busy);
         UngroupCommand = new RelayCommand(OnUngroup, () => Tests.Any(t => t.IsSelected));
+        ForgetCommand = new RelayCommand(OnForget, () => Tests.Any(t => t.IsSelected && t.HasMemory));
         SavePresetCommand = new RelayCommand(OnSavePreset);
         DeletePresetCommand = new RelayCommand<QuickPick>(OnDeletePreset);
         ToggleMoreCommand = new RelayCommand(() => ShowMore = !ShowMore);
@@ -266,15 +267,70 @@ public sealed class ClashGrouperPanelViewModel : ObservableBase, IDisposable
             }
         }
 
+        _memory = GroupingMemory.Load(_doc);
+        foreach (var t in Tests)
+            t.SetMemory(_memory.TryGetValue(t.TestGuid, out var m) ? GroupingMemory.Describe(m) : "");
+        if (first) LoadMemoryIfSingle();
+
         OnPropertyChanged(nameof(HasTests));
         OnPropertyChanged(nameof(NoTestsText));
         UpdateBanner();
         SchedulePreview();
     }
 
+    // ── Remembered grouping per test ─────────────────────────────────────
+
+    private Dictionary<Guid, RuleSet> _memory = new();
+
+    private bool _rememberRules = true;
+    /// <summary>When grouping, store the rules in the model for each ticked test.</summary>
+    public bool RememberRules { get => _rememberRules; set => Set(ref _rememberRules, value); }
+
+    /// <summary>When exactly one test is ticked and it has remembered rules, load them.</summary>
+    private void LoadMemoryIfSingle()
+    {
+        var ticked = SelectedTests.ToList();
+        if (ticked.Count != 1 || !_memory.TryGetValue(ticked[0].TestGuid, out var set)) return;
+        ApplyPick(new QuickPick { Label = set.Name, Preset = set, IsCustom = true });
+        foreach (var p in QuickPicks.Concat(SavedPicks)) p.IsActive = false;
+        SetMessage($"Loaded the rules remembered for “{ticked[0].DisplayName}”: {GroupingMemory.Describe(set)}.", false);
+    }
+
+    private void RememberFor(IEnumerable<(ClashTestItem Item, ClashTest Test)> tests, RuleSet set)
+    {
+        foreach (var (item, test) in tests)
+        {
+            GroupingMemory.Remember(_doc, test.Guid, test.DisplayName, set);
+            _memory[test.Guid] = set;
+            item.SetMemory(GroupingMemory.Describe(set));
+        }
+    }
+
+    private void OnForget()
+    {
+        int n = 0;
+        try
+        {
+            foreach (var item in SelectedTests.Where(t => t.HasMemory).ToList())
+            {
+                GroupingMemory.Forget(_doc, item.TestGuid);
+                _memory.Remove(item.TestGuid);
+                item.SetMemory("");
+                n++;
+            }
+            SetMessage($"Forgot the remembered rules for {n} test(s). Save the model to keep the change.", false);
+        }
+        catch (Exception ex)
+        {
+            Logger.Error("Forgetting remembered grouping failed.", ex);
+            SetMessage($"Couldn't forget the rules: {ex.Message}", true);
+        }
+    }
+
     private void OnTestPropertyChanged(object sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName != nameof(ClashTestItem.IsSelected)) return;
+        if (!_busy && sender is ClashTestItem { IsSelected: true }) LoadMemoryIfSingle();
         UpdateBanner();
         SchedulePreview();
     }
@@ -696,6 +752,7 @@ public sealed class ClashGrouperPanelViewModel : ObservableBase, IDisposable
     public ICommand ChangePropertyCommand { get; }
     public ICommand GroupCommand { get; }
     public ICommand UngroupCommand { get; }
+    public ICommand ForgetCommand { get; }
     public ICommand SavePresetCommand { get; }
     public ICommand DeletePresetCommand { get; }
     public ICommand ToggleMoreCommand { get; }
@@ -754,7 +811,22 @@ public sealed class ClashGrouperPanelViewModel : ObservableBase, IDisposable
                     groups += plan.Groups.Count;
                 }
             }
-            SetMessage($"Done: {grouped} clashes in {groups} groups. Ctrl+Z undoes each test.", false);
+            var done = $"Done: {grouped} clashes in {groups} groups. Ctrl+Z undoes each test.";
+            if (RememberRules)
+            {
+                try
+                {
+                    var live = LiveSelected();
+                    RememberFor(live, set);
+                    done += $" Rules remembered for {live.Count} test(s); Run All Clashes will group their new clashes the same way. Save the model to keep them.";
+                }
+                catch (Exception ex)
+                {
+                    Logger.Error("Remembering grouping failed.", ex);
+                    done += $" (Couldn't remember the rules: {ex.Message})";
+                }
+            }
+            SetMessage(done, false);
         }
         catch (Exception ex)
         {

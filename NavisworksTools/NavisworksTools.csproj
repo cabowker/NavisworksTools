@@ -172,8 +172,12 @@
               Condition="Exists('$(OutputPath)$(AssemblyName).pdb')"/>
         <!-- The ribbon layout is looked up in en-US next to the DLL; icons relative to it and to the DLL. -->
         <Copy SourceFiles="ClashGroupingRibbon.xml" DestinationFolder="$(YearDir)\en-US" SkipUnchangedFiles="true" ContinueOnError="true"/>
-        <Copy SourceFiles="Resources\mando-16.png;Resources\mando-32.png" DestinationFolder="$(YearDir)\en-US\Resources" SkipUnchangedFiles="true" ContinueOnError="true"/>
-        <Copy SourceFiles="Resources\mando-16.png;Resources\mando-32.png" DestinationFolder="$(YearDir)\Resources" SkipUnchangedFiles="true" ContinueOnError="true"/>
+        <!-- Every PNG in Resources, so new button icons ship without editing this file (skips macOS ._ files). -->
+        <ItemGroup>
+            <BundleIcon Include="Resources\*.png" Exclude="Resources\._*"/>
+        </ItemGroup>
+        <Copy SourceFiles="@(BundleIcon)" DestinationFolder="$(YearDir)\en-US\Resources" SkipUnchangedFiles="true" ContinueOnError="true"/>
+        <Copy SourceFiles="@(BundleIcon)" DestinationFolder="$(YearDir)\Resources" SkipUnchangedFiles="true" ContinueOnError="true"/>
 
         <!--
             Navisworks series codes: 2024 = Nw21, 2025 = Nw22, 2026 = Nw23, 2027 = Nw24.

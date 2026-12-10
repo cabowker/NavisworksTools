@@ -12,16 +12,32 @@
                 <local:NWRibbonButton x:Uid="Button_SelectAndGroup"
                                       Id="CMD_SelectAndGroup"
                                       Size="Large"
-                                      LargeImage="Resources/mando-32.png"
-                                      Image="Resources/mando-16.png"
+                                      LargeImage="Resources/SelectAndGroupButton.png"
+                                      Image="Resources/SelectAndGroupButton.png"
                                       ShowText="True"
                                       Orientation="Vertical"/>
 
                 <local:NWRibbonButton x:Uid="Button_GroupClashes"
                                       Id="CMD_GroupClashes"
                                       Size="Large"
+                                      LargeImage="Resources/GroupClashesButton.png"
+                                      Image="Resources/GroupClashesButton.png"
+                                      ShowText="True"
+                                      Orientation="Vertical"/>
+
+                <local:NWRibbonButton x:Uid="Button_RunAllClashes"
+                                      Id="CMD_RunAllClashes"
+                                      Size="Large"
                                       LargeImage="Resources/mando-32.png"
                                       Image="Resources/mando-16.png"
+                                      ShowText="True"
+                                      Orientation="Vertical"/>
+
+                <local:NWRibbonButton x:Uid="Button_ClashMatrix"
+                                      Id="CMD_ClashMatrix"
+                                      Size="Large"
+                                      LargeImage="Resources/ClashMatrixButton.png"
+                                      Image="Resources/ClashMatrixButton.png"
                                       ShowText="True"
                                       Orientation="Vertical"/>
 
