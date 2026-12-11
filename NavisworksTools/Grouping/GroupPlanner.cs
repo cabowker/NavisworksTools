@@ -31,6 +31,9 @@ public sealed class GroupingPlan
     /// <summary>Considered clashes left ungrouped because their group was below the minimum size.</summary>
     public int BelowMinimum { get; set; }
 
+    /// <summary>Clashes from groups below the minimum size that went into the leftovers group.</summary>
+    public int Leftovers { get; set; }
+
     /// <summary>Clashes skipped by the status filter.</summary>
     public int FilteredOut { get; set; }
 
@@ -85,16 +88,19 @@ public static class GroupPlanner
             if (keep && !mergeInto.ContainsKey(baseName)) mergeInto[baseName] = full;
         }
 
+        string Named(string key) => string.IsNullOrWhiteSpace(set.Prefix) ? key : set.Prefix.Trim() + sep + key;
+
         var accepted = new List<(string BaseName, List<ClashResult> Results, string Existing)>();
+        var leftovers = new List<ClashResult>();
         foreach (var kv in buckets)
         {
-            string baseName = string.IsNullOrWhiteSpace(set.Prefix) ? kv.Key : set.Prefix.Trim() + sep + kv.Key;
+            string baseName = Named(kv.Key);
             mergeInto.TryGetValue(baseName, out var existingName);
 
             // A clash joining an existing group never needs to meet the minimum size.
             if (kv.Value.Count < min && existingName == null)
             {
-                plan.BelowMinimum += kv.Value.Count;
+                leftovers.AddRange(kv.Value);
                 continue;
             }
             accepted.Add((baseName, kv.Value, existingName));
@@ -103,15 +109,33 @@ public static class GroupPlanner
         // Number new groups in reading order, continuing after the highest number already used.
         // A group that comes back under the same name (e.g. after "Start over") keeps its number.
         int next = highest + 1;
-        foreach (var a in accepted.OrderBy(a => a.BaseName, Comparer<string>.Create(NaturalCompare)))
+        void Add(string baseName, List<ClashResult> results, string existing)
         {
-            string name = a.Existing
+            string name = existing
                           ?? (set.NumberGroups
-                              ? FormatNumber(oldNumber.TryGetValue(a.BaseName, out int reuse) ? reuse : next++, set) + a.BaseName
-                              : a.BaseName);
-            var g = new PlannedGroup { Name = name, MergesExisting = a.Existing != null };
-            g.Results.AddRange(a.Results);
+                              ? FormatNumber(oldNumber.TryGetValue(baseName, out int reuse) ? reuse : next++, set) + baseName
+                              : baseName);
+            var g = new PlannedGroup { Name = name, MergesExisting = existing != null };
+            g.Results.AddRange(results);
             plan.Groups.Add(g);
+        }
+
+        foreach (var a in accepted.OrderBy(a => a.BaseName, Comparer<string>.Create(NaturalCompare)))
+            Add(a.BaseName, a.Results, a.Existing);
+
+        // Clashes too few to make a group of their own: one leftovers group, numbered last,
+        // or left loose if asked. Later runs add new leftovers to the same group.
+        if (leftovers.Count > 0)
+        {
+            if (set.KeepLeftoversLoose)
+                plan.BelowMinimum = leftovers.Count;
+            else
+            {
+                string baseName = Named(string.IsNullOrWhiteSpace(set.LeftoverName) ? RuleSet.DefaultLeftoverName : set.LeftoverName.Trim());
+                mergeInto.TryGetValue(baseName, out var existingName);
+                Add(baseName, leftovers, existingName);
+                plan.Leftovers = leftovers.Count;
+            }
         }
 
         plan.Groups.Sort((a, b) => NaturalCompare(a.Name, b.Name));

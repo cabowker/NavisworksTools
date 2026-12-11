@@ -20,14 +20,14 @@ namespace NavisworksClashGrouping
         DisplayName = "Group\nClashes",
         ToolTip = "Show or hide the Clash Grouper pane")]
     [Command("CMD_ExportClashes",
-        Icon = "Resources\\mando-32.png",
-        LargeIcon = "Resources\\mando-32.png",
+        Icon = "Resources\\ExportClashesButton.png",
+        LargeIcon = "Resources\\ExportClashesButton.png",
         DisplayName = "Export\nClashes",
         ToolTip = "Export the elements of chosen clashes to XML, for building 3D views in Revit")]
     [Command("CMD_RunAllClashes",
-        Icon = "Resources\\mando-32.png",
-        LargeIcon = "Resources\\mando-32.png",
-        DisplayName = "Run All Clashes",
+        Icon = "Resources\\RerunAndGroupClashesButton.png",
+        LargeIcon = "Resources\\RerunAndGroupClashesButton.png",
+        DisplayName = "Clash N\nGroup",
         ToolTip = "Re-run every Clash Detective test and show what changed")]
     [Command("CMD_ClashMatrix",
         Icon = "Resources\\ClashMatrixButton.png",

@@ -82,6 +82,17 @@ public class RuleSet
     /// <summary>Groups smaller than this are not created; their clashes stay ungrouped.</summary>
     [DataMember] public int MinGroupSize { get; set; } = 2;
 
+    /// <summary>
+    /// Leave clashes from groups below the minimum size loose. Off by default (and for
+    /// rule sets saved before this existed): they go into one leftovers group instead.
+    /// </summary>
+    [DataMember] public bool KeepLeftoversLoose { get; set; }
+
+    /// <summary>Name of the leftovers group; it gets the prefix and number like any other.</summary>
+    [DataMember] public string LeftoverName { get; set; } = DefaultLeftoverName;
+
+    public const string DefaultLeftoverName = "Ungrouped";
+
     [DataMember] public RegroupMode Mode { get; set; } = RegroupMode.UngroupedOnly;
 
     /// <summary>Clash statuses eligible for grouping (by ClashResultStatus name).</summary>

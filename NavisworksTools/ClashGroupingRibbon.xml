@@ -28,8 +28,8 @@
                 <local:NWRibbonButton x:Uid="Button_RunAllClashes"
                                       Id="CMD_RunAllClashes"
                                       Size="Large"
-                                      LargeImage="Resources/mando-32.png"
-                                      Image="Resources/mando-16.png"
+                                      LargeImage="Resources/RerunAndGroupClashesButton.png"
+                                      Image="Resources/RerunAndGroupClashesButton.png"
                                       ShowText="True"
                                       Orientation="Vertical"/>
 
@@ -44,8 +44,8 @@
                 <local:NWRibbonButton x:Uid="Button_ExportClashes"
                                       Id="CMD_ExportClashes"
                                       Size="Large"
-                                      LargeImage="Resources/mando-32.png"
-                                      Image="Resources/mando-16.png"
+                                      LargeImage="Resources/ExportClashesButton.png"
+                                      Image="Resources/ExportClashesButton.png"
                                       ShowText="True"
                                       Orientation="Vertical"/>
             </RibbonPanelSource>

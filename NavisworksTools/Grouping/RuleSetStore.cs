@@ -74,6 +74,7 @@ public static class RuleSetStore
         if (s.NumberStart < 1) s.NumberStart = 1;
         if (s.NumberDigits < 1) s.NumberDigits = 3;
         s.NumberSeparator ??= " - ";
+        if (string.IsNullOrWhiteSpace(s.LeftoverName)) s.LeftoverName = RuleSet.DefaultLeftoverName;
         foreach (var r in s.Rules)
         {
             r.Category ??= string.Empty;

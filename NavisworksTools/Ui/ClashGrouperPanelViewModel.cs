@@ -420,6 +420,8 @@ public sealed class ClashGrouperPanelViewModel : ObservableBase, IDisposable
             if (pick.IsCustom)
             {
                 MinGroupSize = pick.Preset.MinGroupSize;
+                GroupLeftovers = !pick.Preset.KeepLeftoversLoose;
+                LeftoverName = pick.Preset.LeftoverName;
                 Prefix = pick.Preset.Prefix;
                 NumberGroups = pick.Preset.NumberGroups;
                 NumberStart = pick.Preset.NumberStart;
@@ -522,6 +524,25 @@ public sealed class ClashGrouperPanelViewModel : ObservableBase, IDisposable
         set { if (Set(ref _minGroupSize, Math.Max(1, value))) SchedulePreview(); }
     }
 
+    private bool _groupLeftovers = true;
+    /// <summary>Put clashes too few for a group of their own into one leftovers group.</summary>
+    public bool GroupLeftovers
+    {
+        get => _groupLeftovers;
+        set { if (Set(ref _groupLeftovers, value)) SchedulePreview(); }
+    }
+
+    private string _leftoverName = RuleSet.DefaultLeftoverName;
+    public string LeftoverName
+    {
+        get => _leftoverName;
+        set
+        {
+            if (Set(ref _leftoverName, string.IsNullOrWhiteSpace(value) ? RuleSet.DefaultLeftoverName : value.Trim()))
+                SchedulePreview();
+        }
+    }
+
     private string _prefix = string.Empty;
     public string Prefix
     {
@@ -568,6 +589,8 @@ public sealed class ClashGrouperPanelViewModel : ObservableBase, IDisposable
         Name = string.IsNullOrWhiteSpace(PresetName) ? "My preset" : PresetName.Trim(),
         Rules = Chips.Select(c => c.ToDefinition()).ToList(),
         MinGroupSize = MinGroupSize,
+        KeepLeftoversLoose = !GroupLeftovers,
+        LeftoverName = LeftoverName,
         Mode = StartOver ? RegroupMode.RegroupAll : RegroupMode.UngroupedOnly,
         Statuses = Statuses.Where(s => s.IsChecked).Select(s => s.Name).ToList(),
         Prefix = Prefix,
@@ -696,10 +719,13 @@ public sealed class ClashGrouperPanelViewModel : ObservableBase, IDisposable
             int grouped = plans.Sum(p => p.Grouped);
             int groups = plans.Sum(p => p.Groups.Count);
             int loose = plans.Sum(p => p.BelowMinimum);
+            int leftover = plans.Sum(p => p.Leftovers);
             CanApply = grouped > 0;
             GroupButtonText = grouped > 0 ? $"Group {grouped} clashes" : "Group clashes";
             Summary = grouped > 0
-                ? $"{groups} groups" + (loose > 0 ? $" · {loose} single clashes stay loose" : "")
+                ? $"{groups} groups"
+                  + (leftover > 0 ? $" · {leftover} odd clashes go in “{LeftoverName}”" : "")
+                  + (loose > 0 ? $" · {loose} single clashes stay loose" : "")
                 : string.Empty;
 
             if (_sticky != null) { SetMessage(_sticky, _stickyWarn); _sticky = null; }

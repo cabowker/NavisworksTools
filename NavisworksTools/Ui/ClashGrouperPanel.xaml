@@ -452,6 +452,15 @@
                                      ToolTip="Put in front of every group name, for example MEP"/>
                         </Grid>
 
+                        <CheckBox Margin="0,12,0,4" IsChecked="{Binding GroupLeftovers}"
+                                  Content="Put clashes too few for their own group into one group"
+                                  ToolTip="Instead of leaving them loose. The group is numbered and prefixed like the others, and later runs add to it."/>
+                        <StackPanel Margin="22,0,0,0" Orientation="Horizontal"
+                                    Visibility="{Binding GroupLeftovers, Converter={StaticResource Vis}}">
+                            <TextBlock Text="Named" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                            <TextBox Width="140" Text="{Binding LeftoverName, UpdateSourceTrigger=LostFocus}"/>
+                        </StackPanel>
+
                         <CheckBox Margin="0,12,0,4" IsChecked="{Binding NumberGroups}" Content="Number the groups"/>
                         <StackPanel Margin="22,0,0,0" Visibility="{Binding NumberGroups, Converter={StaticResource Vis}}">
                             <StackPanel Orientation="Horizontal">
