@@ -304,6 +304,9 @@ public sealed class ClashGrouperPanelViewModel : ObservableBase, IDisposable
             _memory[test.Guid] = set;
             item.SetMemory(GroupingMemory.Describe(set));
         }
+        // The latest rules also become the default for tests that have none of their own.
+        GroupingMemory.Remember(_doc, GroupingMemory.DefaultKey, GroupingMemory.DefaultName, set);
+        _memory[GroupingMemory.DefaultKey] = set;
     }
 
     private void OnForget()

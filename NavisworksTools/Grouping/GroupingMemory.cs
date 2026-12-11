@@ -18,6 +18,13 @@ public static class GroupingMemory
 {
     private const string Table = "valorvdc_clash_grouping";
 
+    /// <summary>
+    /// Key of the model-wide default: the rules last grouped with in this model. Run All Clashes
+    /// uses it for tests that have nothing remembered of their own.
+    /// </summary>
+    public static readonly Guid DefaultKey = Guid.Empty;
+    public const string DefaultName = "(default for tests with nothing remembered)";
+
     /// <summary>Every remembered setup in the document, by test GUID. Never throws.</summary>
     public static Dictionary<Guid, RuleSet> Load(Document doc)
     {
