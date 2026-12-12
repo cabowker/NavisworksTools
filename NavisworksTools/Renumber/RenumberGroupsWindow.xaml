@@ -1,0 +1,229 @@
+<Window x:Class="NavisworksClashGrouping.Renumber.RenumberGroupsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:NavisworksClashGrouping"
+        Title="Renumber Clash Groups"
+        Width="1060" Height="720" MinWidth="820" MinHeight="520"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        FontFamily="Segoe UI" FontSize="12.5" Foreground="#FF1F1F1F" Background="White">
+
+    <Window.Resources>
+        <SolidColorBrush x:Key="Accent" Color="#FF0696D7"/>
+        <SolidColorBrush x:Key="AccentSoft" Color="#FFE6F4FB"/>
+        <SolidColorBrush x:Key="Line" Color="#FFDADADA"/>
+        <SolidColorBrush x:Key="Muted" Color="#FF6B6B6B"/>
+        <SolidColorBrush x:Key="Soft" Color="#FFF5F5F5"/>
+        <SolidColorBrush x:Key="WarnFg" Color="#FFB3261E"/>
+        <SolidColorBrush x:Key="WarnBg" Color="#FFFFF4E0"/>
+        <local:BoolToVisibilityConverter x:Key="Vis"/>
+
+        <Style x:Key="Heading" TargetType="TextBlock">
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="FontSize" Value="13.5"/>
+            <Setter Property="Margin" Value="0,0,0,6"/>
+        </Style>
+        <Style x:Key="Hint" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+
+        <Style x:Key="Flat" TargetType="Button">
+            <Setter Property="Background" Value="White"/>
+            <Setter Property="BorderBrush" Value="{StaticResource Line}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="10,5"/>
+            <Setter Property="Margin" Value="6,0,0,0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="4" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource Soft}"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.45"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource Flat}">
+            <Setter Property="Background" Value="{StaticResource Accent}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource Accent}"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Padding" Value="16,7"/>
+        </Style>
+        <Style x:Key="Link" TargetType="Button">
+            <Setter Property="Foreground" Value="{StaticResource Accent}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Margin" Value="12,0,0,0"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <ContentPresenter VerticalAlignment="Center"/>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Opacity" Value="0.45"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+    </Window.Resources>
+
+    <DockPanel Margin="14,10,14,14">
+
+        <!-- Footer -->
+        <StackPanel DockPanel.Dock="Bottom">
+            <Border CornerRadius="4" Padding="8,6" Margin="0,10,0,0"
+                    Visibility="{Binding Message, Converter={x:Static local:NullToVisibilityConverter.Instance}}">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Background" Value="{StaticResource AccentSoft}"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding MessageIsWarning}" Value="True">
+                                <Setter Property="Background" Value="{StaticResource WarnBg}"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <TextBlock Text="{Binding Message}" TextWrapping="Wrap"/>
+            </Border>
+            <DockPanel Margin="0,12,0,0">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button Style="{StaticResource Primary}" Content="{Binding ApplyText}" Command="{Binding ApplyCommand}"/>
+                    <Button Style="{StaticResource Flat}" Content="Close" Padding="14,7" IsCancel="True"/>
+                </StackPanel>
+                <TextBlock Text="{Binding Summary}" VerticalAlignment="Center" TextWrapping="Wrap"
+                           Foreground="{StaticResource Muted}"/>
+            </DockPanel>
+        </StackPanel>
+
+        <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" Margin="0,0,0,10"
+                   Text="Gives groups made outside the Clash Grouper the same numbering and names. Only group names change: clashes, status, comments and assignments stay as they are."/>
+
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="320"/>
+                <ColumnDefinition Width="12"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <DockPanel Grid.Column="0">
+                <!-- Choices -->
+                <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="4"
+                        Padding="10" Margin="0,12,0,0">
+                    <StackPanel>
+                        <TextBlock Text="2. Choose what to change" Style="{StaticResource Heading}"/>
+
+                        <TextBlock Text="Numbers" FontWeight="SemiBold" Margin="0,2,0,4"/>
+                        <RadioButton GroupName="Numbers" IsChecked="{Binding KeepNumbers}" Content="Keep existing numbers, number the rest"/>
+                        <RadioButton GroupName="Numbers" IsChecked="{Binding RenumberAll}" Content="Renumber every group from the start" Margin="0,4,0,0"/>
+                        <TextBlock Style="{StaticResource Hint}" Margin="20,2,0,0" Foreground="{StaticResource WarnFg}"
+                                   Text="Numbers already quoted in reports or meetings will no longer match."
+                                   Visibility="{Binding RenumberAll, Converter={StaticResource Vis}}"/>
+
+                        <TextBlock Text="Names" FontWeight="SemiBold" Margin="0,12,0,4"/>
+                        <RadioButton GroupName="Names" IsChecked="{Binding KeepNames}" Content="Keep each group's own name"/>
+                        <RadioButton GroupName="Names" IsChecked="{Binding RenameByRules}" Content="Rename by the test's grouping rules" Margin="0,4,0,0"/>
+                        <TextBlock Style="{StaticResource Hint}" Margin="20,2,0,0"
+                                   Text="For example “Level 1 | E-8”. If a group's clashes fall under several names, it gets the one that covers the most of them. Groups that already have a name from the rules keep it."/>
+                    </StackPanel>
+                </Border>
+
+                <!-- Tests -->
+                <Border BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="4" Padding="10">
+                    <DockPanel>
+                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                <Button Style="{StaticResource Link}" Content="All" Command="{Binding AllTestsCommand}"/>
+                                <Button Style="{StaticResource Link}" Content="None" Command="{Binding NoTestsCommand}"/>
+                            </StackPanel>
+                            <TextBlock Text="1. Tests with groups" Style="{StaticResource Heading}" Margin="0"/>
+                        </DockPanel>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <ItemsControl ItemsSource="{Binding Tests}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <CheckBox IsChecked="{Binding IsSelected}" Margin="0,3" HorizontalContentAlignment="Stretch">
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}"/>
+                                                <TextBlock Style="{StaticResource Hint}" Text="{Binding Detail}"/>
+                                                <TextBlock Style="{StaticResource Hint}" Text="{Binding RulesText}"/>
+                                                <TextBlock Style="{StaticResource Hint}" Text="{Binding Warning}" Foreground="{StaticResource WarnFg}"
+                                                           Visibility="{Binding Warning, Converter={x:Static local:NullToVisibilityConverter.Instance}}"/>
+                                            </StackPanel>
+                                        </CheckBox>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </DockPanel>
+                </Border>
+            </DockPanel>
+
+            <!-- Preview -->
+            <Border Grid.Column="2" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="4" Padding="10">
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                            <CheckBox Content="Show groups that don't change" IsChecked="{Binding ShowAll}" VerticalAlignment="Center"/>
+                            <Button Style="{StaticResource Link}" Content="Tick all" Command="{Binding IncludeAllCommand}"/>
+                            <Button Style="{StaticResource Link}" Content="Untick all" Command="{Binding IncludeNoneCommand}"/>
+                        </StackPanel>
+                        <TextBlock Text="3. Check the new names" Style="{StaticResource Heading}" Margin="0"
+                                   ToolTip="Untick a group to leave its name alone. Its number won't be given to another group."/>
+                    </DockPanel>
+                    <ListView ItemsSource="{Binding RowsView}" BorderThickness="0">
+                        <ListView.ItemContainerStyle>
+                            <Style TargetType="ListViewItem">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsChanged}" Value="False">
+                                        <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </ListView.ItemContainerStyle>
+                        <ListView.View>
+                            <GridView>
+                                <GridViewColumn Header="" Width="34">
+                                    <GridViewColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <CheckBox IsChecked="{Binding IsIncluded}" ToolTip="Untick to leave this group's name alone"/>
+                                        </DataTemplate>
+                                    </GridViewColumn.CellTemplate>
+                                </GridViewColumn>
+                                <GridViewColumn Header="Test" Width="140" DisplayMemberBinding="{Binding TestName}"/>
+                                <GridViewColumn Header="Name now" Width="165" DisplayMemberBinding="{Binding OldName}"/>
+                                <GridViewColumn Header="New name" Width="185">
+                                    <GridViewColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <TextBlock x:Name="T" Text="{Binding NewName}" TextTrimming="CharacterEllipsis" ToolTip="{Binding NewName}"/>
+                                            <DataTemplate.Triggers>
+                                                <DataTrigger Binding="{Binding IsChanged}" Value="True">
+                                                    <Setter TargetName="T" Property="FontWeight" Value="SemiBold"/>
+                                                </DataTrigger>
+                                            </DataTemplate.Triggers>
+                                        </DataTemplate>
+                                    </GridViewColumn.CellTemplate>
+                                </GridViewColumn>
+                                <GridViewColumn Header="Why" Width="150" DisplayMemberBinding="{Binding Note}"/>
+                            </GridView>
+                        </ListView.View>
+                    </ListView>
+                </DockPanel>
+            </Border>
+        </Grid>
+    </DockPanel>
+</Window>

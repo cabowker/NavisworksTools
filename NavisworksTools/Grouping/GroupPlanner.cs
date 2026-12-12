@@ -63,11 +63,10 @@ public static class GroupPlanner
         if (eligible.Count == 0) return plan;
 
         var defs = set.Rules ?? new List<RuleDefinition>();
-        var rules = defs.Select((d, i) => GroupingRule.Create(d, defs.Take(i).Any(x => x.Kind == RuleKind.NearestGrid))).ToList();
+        var rules = CreateRules(defs);
         var buckets = new Dictionary<string, List<ClashResult>>(StringComparer.Ordinal);
         Partition(ctx, eligible, rules, 0, new List<string>(), set.Separator ?? " | ", buckets, test.DisplayName);
 
-        string sep = set.Separator ?? " | ";
         bool keep = set.Mode == RegroupMode.UngroupedOnly;
         int min = Math.Max(1, set.MinGroupSize);
 
@@ -88,13 +87,11 @@ public static class GroupPlanner
             if (keep && !mergeInto.ContainsKey(baseName)) mergeInto[baseName] = full;
         }
 
-        string Named(string key) => string.IsNullOrWhiteSpace(set.Prefix) ? key : set.Prefix.Trim() + sep + key;
-
         var accepted = new List<(string BaseName, List<ClashResult> Results, string Existing)>();
         var leftovers = new List<ClashResult>();
         foreach (var kv in buckets)
         {
-            string baseName = Named(kv.Key);
+            string baseName = WithPrefix(kv.Key, set);
             mergeInto.TryGetValue(baseName, out var existingName);
 
             // A clash joining an existing group never needs to meet the minimum size.
@@ -131,7 +128,7 @@ public static class GroupPlanner
                 plan.BelowMinimum = leftovers.Count;
             else
             {
-                string baseName = Named(string.IsNullOrWhiteSpace(set.LeftoverName) ? RuleSet.DefaultLeftoverName : set.LeftoverName.Trim());
+                string baseName = LeftoverBaseName(set);
                 mergeInto.TryGetValue(baseName, out var existingName);
                 Add(baseName, leftovers, existingName);
                 plan.Leftovers = leftovers.Count;
@@ -160,6 +157,30 @@ public static class GroupPlanner
 
     public static string FormatNumber(int n, RuleSet set)
         => n.ToString().PadLeft(Math.Max(1, set.NumberDigits), '0') + (set.NumberSeparator ?? " - ");
+
+    /// <summary>A group name with the rule set's prefix in front, e.g. "MEP | Level 1 | E-8".</summary>
+    public static string WithPrefix(string key, RuleSet set)
+        => string.IsNullOrWhiteSpace(set.Prefix) ? key : set.Prefix.Trim() + (set.Separator ?? " | ") + key;
+
+    /// <summary>The leftovers group's name, without its number.</summary>
+    public static string LeftoverBaseName(RuleSet set)
+        => WithPrefix(string.IsNullOrWhiteSpace(set.LeftoverName) ? RuleSet.DefaultLeftoverName : set.LeftoverName.Trim(), set);
+
+    /// <summary>The names the rules give these clashes (prefix included, no number), and how many
+    /// clashes fall under each. Empty when the rule set has no rules.</summary>
+    public static Dictionary<string, int> RuleNames(GroupingContext ctx, IEnumerable<ClashResult> results, RuleSet set)
+    {
+        var defs = set.Rules ?? new List<RuleDefinition>();
+        var clashes = results.Select(r => new ClashInfo(r)).ToList();
+        if (defs.Count == 0 || clashes.Count == 0) return new Dictionary<string, int>();
+
+        var buckets = new Dictionary<string, List<ClashResult>>(StringComparer.Ordinal);
+        Partition(ctx, clashes, CreateRules(defs), 0, new List<string>(), set.Separator ?? " | ", buckets, string.Empty);
+        return buckets.ToDictionary(kv => WithPrefix(kv.Key, set), kv => kv.Value.Count, StringComparer.Ordinal);
+    }
+
+    private static List<GroupingRule> CreateRules(List<RuleDefinition> defs)
+        => defs.Select((d, i) => GroupingRule.Create(d, defs.Take(i).Any(x => x.Kind == RuleKind.NearestGrid))).ToList();
 
     private static void Partition(GroupingContext ctx, List<ClashInfo> clashes, List<GroupingRule> rules,
         int depth, List<string> path, string sep, Dictionary<string, List<ClashResult>> output, string fallbackName)

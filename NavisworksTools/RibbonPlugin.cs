@@ -19,6 +19,11 @@ namespace NavisworksClashGrouping
         LargeIcon = "Resources\\GroupClashesButton.png",
         DisplayName = "Group\nClashes",
         ToolTip = "Show or hide the Clash Grouper pane")]
+    [Command("CMD_RenumberGroups",
+        Icon = "Resources\\mando-16.png",
+        LargeIcon = "Resources\\mando-32.png",
+        DisplayName = "Renumber\nGroups",
+        ToolTip = "Give clash groups made by hand the Clash Grouper's numbering and names")]
     [Command("CMD_ExportClashes",
         Icon = "Resources\\ExportClashesButton.png",
         LargeIcon = "Resources\\ExportClashesButton.png",
@@ -71,6 +76,21 @@ namespace NavisworksClashGrouping
                     {
                         Logger.Error("Error opening the Clash Grouper pane.", ex);
                         MessageBox.Show($"Could not open the Clash Grouper pane:\n{ex.Message}", "Error",
+                            MessageBoxButton.OK, MessageBoxImage.Error);
+                    }
+
+                    break;
+
+                case "CMD_RenumberGroups":
+                    Logger.Info("CMD_RenumberGroups invoked.");
+                    try
+                    {
+                        Renumber.RenumberGroupsWindow.ShowWindow();
+                    }
+                    catch (Exception ex)
+                    {
+                        Logger.Error("Error opening Renumber Groups.", ex);
+                        MessageBox.Show($"Could not open Renumber Groups:\n{ex.Message}", "Error",
                             MessageBoxButton.OK, MessageBoxImage.Error);
                     }
 
