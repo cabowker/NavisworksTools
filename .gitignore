@@ -11,3 +11,5 @@ riderModule.iml
 *.DotSettings.user
 # Release packages (Installer\Package.proj)
 /dist/
+# Azure signing account; each publisher keeps their own copy
+/Installer/signing.json

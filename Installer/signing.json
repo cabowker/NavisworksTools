@@ -1,6 +1,0 @@
-{
-  "Endpoint": "https://eus.codesigning.azure.net/",
-  "CodeSigningAccountName": "VVDC-CodeSigning",
-  "CertificateProfileName": "BIM-Tools",
-  "CorrelationId": ""
-}
