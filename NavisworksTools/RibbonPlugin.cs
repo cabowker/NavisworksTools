@@ -20,8 +20,8 @@ namespace NavisworksClashGrouping
         DisplayName = "Group\nClashes",
         ToolTip = "Show or hide the Clash Grouper pane")]
     [Command("CMD_RenumberGroups",
-        Icon = "Resources\\mando-16.png",
-        LargeIcon = "Resources\\mando-32.png",
+        Icon = "Resources\\RenumberButton.png",
+        LargeIcon = "Resources\\RenumberButton.png",
         DisplayName = "Renumber\nGroups",
         ToolTip = "Give clash groups made by hand the Clash Grouper's numbering and names")]
     [Command("CMD_ExportClashes",

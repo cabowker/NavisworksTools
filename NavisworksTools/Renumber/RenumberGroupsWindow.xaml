@@ -111,7 +111,7 @@
         </StackPanel>
 
         <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" Margin="0,0,0,10"
-                   Text="Gives groups made outside the Clash Grouper the same numbering and names. Only group names change: clashes, status, comments and assignments stay as they are."/>
+                   Text="Gives groups made outside the Clash Grouper, and single clashes if you like, the same numbering and names. Only names change: clashes, status, comments and assignments stay as they are."/>
 
         <Grid>
             <Grid.ColumnDefinitions>
@@ -129,13 +129,17 @@
 
                         <TextBlock Text="Numbers" FontWeight="SemiBold" Margin="0,2,0,4"/>
                         <RadioButton GroupName="Numbers" IsChecked="{Binding KeepNumbers}" Content="Keep existing numbers, number the rest"/>
-                        <RadioButton GroupName="Numbers" IsChecked="{Binding RenumberAll}" Content="Renumber every group from the start" Margin="0,4,0,0"/>
+                        <RadioButton GroupName="Numbers" IsChecked="{Binding RenumberAll}" Content="Renumber everything from the start" Margin="0,4,0,0"/>
                         <TextBlock Style="{StaticResource Hint}" Margin="20,2,0,0" Foreground="{StaticResource WarnFg}"
                                    Text="Numbers already quoted in reports or meetings will no longer match."
                                    Visibility="{Binding RenumberAll, Converter={StaticResource Vis}}"/>
 
+                        <CheckBox Margin="0,10,0,0" IsChecked="{Binding IncludeSingles}" Content="Include single clashes (not in a group)"/>
+                        <TextBlock Style="{StaticResource Hint}" Margin="20,2,0,0"
+                                   Text="They are numbered after the groups and stay outside them. Clashes with a status the test's rules skip, such as Resolved, are left alone."/>
+
                         <TextBlock Text="Names" FontWeight="SemiBold" Margin="0,12,0,4"/>
-                        <RadioButton GroupName="Names" IsChecked="{Binding KeepNames}" Content="Keep each group's own name"/>
+                        <RadioButton GroupName="Names" IsChecked="{Binding KeepNames}" Content="Keep each group's or clash's own name"/>
                         <RadioButton GroupName="Names" IsChecked="{Binding RenameByRules}" Content="Rename by the test's grouping rules" Margin="0,4,0,0"/>
                         <TextBlock Style="{StaticResource Hint}" Margin="20,2,0,0"
                                    Text="For example “Level 1 | E-8”. If a group's clashes fall under several names, it gets the one that covers the most of them. Groups that already have a name from the rules keep it."/>
@@ -150,7 +154,7 @@
                                 <Button Style="{StaticResource Link}" Content="All" Command="{Binding AllTestsCommand}"/>
                                 <Button Style="{StaticResource Link}" Content="None" Command="{Binding NoTestsCommand}"/>
                             </StackPanel>
-                            <TextBlock Text="1. Tests with groups" Style="{StaticResource Heading}" Margin="0"/>
+                            <TextBlock Text="1. Pick the tests" Style="{StaticResource Heading}" Margin="0"/>
                         </DockPanel>
                         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                             <ItemsControl ItemsSource="{Binding Tests}">
@@ -178,12 +182,12 @@
                 <DockPanel>
                     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                            <CheckBox Content="Show groups that don't change" IsChecked="{Binding ShowAll}" VerticalAlignment="Center"/>
+                            <CheckBox Content="Show names that don't change" IsChecked="{Binding ShowAll}" VerticalAlignment="Center"/>
                             <Button Style="{StaticResource Link}" Content="Tick all" Command="{Binding IncludeAllCommand}"/>
                             <Button Style="{StaticResource Link}" Content="Untick all" Command="{Binding IncludeNoneCommand}"/>
                         </StackPanel>
                         <TextBlock Text="3. Check the new names" Style="{StaticResource Heading}" Margin="0"
-                                   ToolTip="Untick a group to leave its name alone. Its number won't be given to another group."/>
+                                   ToolTip="Untick a row to leave its name alone. Its number won't be used again."/>
                     </DockPanel>
                     <ListView ItemsSource="{Binding RowsView}" BorderThickness="0">
                         <ListView.ItemContainerStyle>
@@ -200,7 +204,7 @@
                                 <GridViewColumn Header="" Width="34">
                                     <GridViewColumn.CellTemplate>
                                         <DataTemplate>
-                                            <CheckBox IsChecked="{Binding IsIncluded}" ToolTip="Untick to leave this group's name alone"/>
+                                            <CheckBox IsChecked="{Binding IsIncluded}" ToolTip="Untick to leave this name alone"/>
                                         </DataTemplate>
                                     </GridViewColumn.CellTemplate>
                                 </GridViewColumn>

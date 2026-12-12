@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 
 namespace NavisworksClashGrouping.Grouping;
 
-/// <summary>An existing clash group, as the renumberer sees it.</summary>
+/// <summary>An existing clash group, or a single clash outside any group, as the renumberer sees it.</summary>
 public sealed class GroupEntry
 {
     /// <summary>Position in the test, so the group can be found again when the name is written.</summary>
@@ -17,6 +17,12 @@ public sealed class GroupEntry
 
     /// <summary>The user left this group out: its name stays, and its number isn't given to another group.</summary>
     public bool Excluded { get; set; }
+
+    /// <summary>A clash that isn't in a group.</summary>
+    public bool IsSingle { get; set; }
+
+    /// <summary>A single clash whose status the rules skip (such as Resolved). Never renamed, but its number isn't reused.</summary>
+    public bool Locked { get; set; }
 }
 
 public sealed class RenumberOptions
@@ -26,6 +32,12 @@ public sealed class RenumberOptions
 
     /// <summary>Number every group again from the start; otherwise groups that have a number keep it.</summary>
     public bool RenumberAll { get; set; }
+
+    /// <summary>Also name and number clashes that aren't in a group. They come after the groups.</summary>
+    public bool IncludeSingles { get; set; }
+
+    /// <summary>Whether this group or clash may get a new name.</summary>
+    public bool Covers(GroupEntry g) => !g.Excluded && !g.Locked && (IncludeSingles || !g.IsSingle);
 }
 
 public sealed class PlannedRename
@@ -51,7 +63,7 @@ public static class GroupRenumberer
     {
         var items = groups.Select(g =>
         {
-            var item = new Item { Group = g, Base = g.Name ?? string.Empty };
+            var item = new Item { Group = g, Base = g.Name ?? string.Empty, Skip = !options.Covers(g) };
             if (set.NumberGroups && TryReadNumber(g.Name, set, groups.Count, out int n, out var rest, out bool exact))
             {
                 item.Number = n;
@@ -59,7 +71,7 @@ public static class GroupRenumberer
                 item.ExactFormat = exact;
             }
             if (string.IsNullOrWhiteSpace(item.Base)) item.Base = "Group";
-            item.IsLeftovers = IsLeftovers(item.Base, set);
+            item.IsLeftovers = !g.IsSingle && IsLeftovers(item.Base, set);
             return item;
         }).ToList();
 
@@ -69,10 +81,10 @@ public static class GroupRenumberer
         return items.Select(i => new PlannedRename
         {
             Group = i.Group,
-            NewName = i.Group.Excluded ? i.Group.Name
+            NewName = i.Skip ? i.Group.Name
                 : set.NumberGroups ? GroupPlanner.FormatNumber(i.NewNumber, set) + i.Base
                 : i.Base,
-            Note = i.Group.Excluded ? "Left out" : string.Join("; ", i.Notes),
+            Note = i.Skip ? "Left out" : string.Join("; ", i.Notes),
         }).ToList();
     }
 
@@ -82,7 +94,7 @@ public static class GroupRenumberer
         public int? Number;
         public int NewNumber;
         public string Base;
-        public bool ExactFormat, IsLeftovers;
+        public bool ExactFormat, IsLeftovers, Skip;
         public List<string> Notes { get; } = new();
     }
 
@@ -93,7 +105,7 @@ public static class GroupRenumberer
         var toRename = new List<(Item Item, string Name, int Count, int Total)>();
         foreach (var i in items)
         {
-            if (i.Group.Excluded || i.IsLeftovers) continue;
+            if (i.Skip || i.IsLeftovers) continue;
             var names = i.Group.RuleNames;
             if (names == null || names.Count == 0) continue;
 
@@ -105,10 +117,10 @@ public static class GroupRenumberer
             toRename.Add((i, top.Key, top.Value, names.Values.Sum()));
         }
 
-        // Names that stay are taken. The group with the most clashes gets the plain name.
+        // Names that stay are taken. The group with the most clashes gets the plain name; single clashes come last.
         var renaming = new HashSet<Item>(toRename.Select(r => r.Item));
         var used = new HashSet<string>(items.Where(i => !renaming.Contains(i)).Select(i => i.Base), StringComparer.OrdinalIgnoreCase);
-        foreach (var r in toRename.OrderByDescending(r => r.Count))
+        foreach (var r in toRename.OrderBy(r => r.Item.Group.IsSingle ? 1 : 0).ThenByDescending(r => r.Count))
         {
             r.Item.Base = MakeUnique(r.Name, used);
             used.Add(r.Item.Base);
@@ -145,8 +157,8 @@ public static class GroupRenumberer
     private static void AssignNumbers(List<Item> items, RuleSet set, bool renumberAll)
     {
         // Numbers on groups that were left out are spoken for.
-        var used = new HashSet<int>(items.Where(i => i.Group.Excluded && i.Number != null).Select(i => i.Number.Value));
-        var active = items.Where(i => !i.Group.Excluded).ToList();
+        var used = new HashSet<int>(items.Where(i => i.Skip && i.Number != null).Select(i => i.Number.Value));
+        var active = items.Where(i => !i.Skip).ToList();
         var needNumber = new List<Item>();
         int next = Math.Max(0, set.NumberStart);
 
@@ -158,7 +170,7 @@ public static class GroupRenumberer
         {
             // Keep every number that is already there. If two groups share one, the group that
             // already has the Grouper's format keeps it.
-            foreach (var i in active.OrderBy(i => i.ExactFormat ? 0 : 1).ThenBy(i => i.Group.Index))
+            foreach (var i in active.OrderBy(i => i.ExactFormat ? 0 : 1).ThenBy(i => i.Group.IsSingle ? 1 : 0).ThenBy(i => i.Group.Index))
             {
                 if (i.Number != null && used.Add(i.Number.Value))
                 {
@@ -173,7 +185,7 @@ public static class GroupRenumberer
         }
 
         foreach (var i in needNumber
-                     .OrderBy(i => i.IsLeftovers ? 1 : 0)
+                     .OrderBy(i => i.Group.IsSingle ? 2 : i.IsLeftovers ? 1 : 0)
                      .ThenBy(i => i.Base, Comparer<string>.Create(GroupPlanner.NaturalCompare)))
         {
             while (!used.Add(next)) next++;

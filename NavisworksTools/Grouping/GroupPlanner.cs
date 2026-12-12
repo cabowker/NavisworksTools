@@ -103,6 +103,18 @@ public static class GroupPlanner
             accepted.Add((baseName, kv.Value, existingName));
         }
 
+        // Single clashes can carry a number too (Renumber Groups). Don't give it to a new group.
+        // After "Start over" only the clashes that stay loose count, as the rest start afresh.
+        if (set.NumberGroups)
+        {
+            var moving = new HashSet<Guid>(accepted.SelectMany(a => a.Results)
+                .Concat(set.KeepLeftoversLoose ? Enumerable.Empty<ClashResult>() : leftovers).Select(r => r.Guid));
+            foreach (var r in test.Children.OfType<ClashResult>())
+                if ((keep || !moving.Contains(r.Guid)) &&
+                    GroupRenumberer.TryReadNumber(r.DisplayName ?? string.Empty, set, test.Children.Count, out int n, out _, out _))
+                    highest = Math.Max(highest, n);
+        }
+
         // Number new groups in reading order, continuing after the highest number already used.
         // A group that comes back under the same name (e.g. after "Start over") keeps its number.
         int next = highest + 1;

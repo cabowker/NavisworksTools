@@ -7,7 +7,7 @@ using NavisworksClashGrouping.Grouping;
 
 namespace NavisworksClashGrouping.Renumber;
 
-/// <summary>One group to rename, identified by its test's GUID and its place in the test.</summary>
+/// <summary>One group or single clash to rename, identified by its test's GUID and its place in the test.</summary>
 public sealed class RenameRequest
 {
     public Guid TestGuid { get; set; }
@@ -23,7 +23,7 @@ public sealed class RenameResult
     public List<string> Errors { get; } = new();
 }
 
-/// <summary>Writes new names to existing clash groups, as a single undo step. Nothing but names changes.</summary>
+/// <summary>Writes new names to existing clash groups and single clashes, as a single undo step. Nothing but names changes.</summary>
 public static class GroupRenamer
 {
     public static RenameResult Apply(Document doc, IReadOnlyList<RenameRequest> requests)
@@ -40,11 +40,12 @@ public static class GroupRenamer
                     // Renaming never changes the order, so its index stays good.
                     var test = ClashTestTree.AllTests(doc).FirstOrDefault(t => t.Guid == r.TestGuid)
                                ?? throw new InvalidOperationException("the test is no longer in Clash Detective");
-                    var group = r.Index < test.Children.Count ? test.Children[r.Index] as ClashResultGroup : null;
-                    if (group == null || !string.Equals(group.DisplayName ?? string.Empty, r.OldName, StringComparison.Ordinal))
-                        throw new InvalidOperationException("the group changed since the preview");
+                    var item = r.Index < test.Children.Count ? test.Children[r.Index] : null;
+                    if (item is not (ClashResultGroup or ClashResult) ||
+                        !string.Equals(item.DisplayName ?? string.Empty, r.OldName, StringComparison.Ordinal))
+                        throw new InvalidOperationException("it changed since the preview");
 
-                    clash.TestsEditDisplayName(group, r.NewName);
+                    clash.TestsEditDisplayName(item, r.NewName);
                     result.Renamed++;
                 }
                 catch (Exception ex)

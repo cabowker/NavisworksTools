@@ -28,8 +28,8 @@
                 <local:NWRibbonButton x:Uid="Button_RenumberGroups"
                                       Id="CMD_RenumberGroups"
                                       Size="Large"
-                                      LargeImage="Resources/mando-32.png"
-                                      Image="Resources/mando-16.png"
+                                      LargeImage="Resources/RenumberButton.png"
+                                      Image="Resources/RenumberButton.png"
                                       ShowText="True"
                                       Orientation="Vertical"/>
 

@@ -11,7 +11,7 @@ using NavisworksClashGrouping.Grouping;
 
 namespace NavisworksClashGrouping.Renumber;
 
-/// <summary>A clash test that has groups.</summary>
+/// <summary>A clash test that has groups or single clashes.</summary>
 public sealed class RenumberTest : ObservableBase
 {
     private bool _isSelected = true;
@@ -23,17 +23,18 @@ public sealed class RenumberTest : ObservableBase
     public string RulesText { get; set; }
     public List<GroupEntry> Groups { get; } = new();
 
-    /// <summary>The rule names for each group have been worked out (only done when asked for).</summary>
-    public bool HasRuleNames { get; set; }
+    public int GroupCount => Groups.Count(g => !g.IsSingle);
+    public int SingleCount => Groups.Count(g => g.IsSingle && !g.Locked);
 
-    public string Detail => $"{Groups.Count} group{(Groups.Count == 1 ? "" : "s")}" +
+    public string Detail => $"{GroupCount} group{(GroupCount == 1 ? "" : "s")}" +
+                            (SingleCount > 0 ? $", {SingleCount} single clash{(SingleCount == 1 ? "" : "es")}" : "") +
                             (Rules.NumberGroups ? $", numbered like {GroupPlanner.FormatNumber(Math.Max(0, Rules.NumberStart), Rules).Trim(' ', '-')}" : "");
 
     private string _warning;
     public string Warning { get => _warning; set => Set(ref _warning, value); }
 }
 
-/// <summary>One group in the preview.</summary>
+/// <summary>One group or single clash in the preview.</summary>
 public sealed class RenumberRow : ObservableBase
 {
     public RenumberTest Test { get; set; }
@@ -111,6 +112,19 @@ public sealed class RenumberGroupsViewModel : ObservableBase
     }
     public bool KeepNumbers { get => !RenumberAll; set => RenumberAll = !value; }
 
+    private bool _includeSingles;
+    /// <summary>Also name and number clashes that aren't in a group.</summary>
+    public bool IncludeSingles
+    {
+        get => _includeSingles;
+        set { if (Set(ref _includeSingles, value)) Safely("Preview", Rebuild); }
+    }
+
+    /// <summary>In the preview: groups, plus single clashes when asked for.</summary>
+    private bool IsShown(GroupEntry g) => !g.IsSingle || (IncludeSingles && !g.Locked);
+
+    private bool HasRuleNames(RenumberTest t) => t.Groups.Where(IsShown).All(g => g.RuleNames != null);
+
     private bool _showAll;
     public bool ShowAll
     {
@@ -126,7 +140,7 @@ public sealed class RenumberGroupsViewModel : ObservableBase
         get => _changeCount;
         private set { if (Set(ref _changeCount, value)) OnPropertyChanged(nameof(ApplyText)); }
     }
-    public string ApplyText => ChangeCount == 0 ? "Rename groups" : $"Rename {ChangeCount} group{(ChangeCount == 1 ? "" : "s")}";
+    public string ApplyText => ChangeCount == 0 ? "Rename" : $"Rename {ChangeCount}";
 
     private string _summary;
     public string Summary { get => _summary; private set => Set(ref _summary, value); }
@@ -200,11 +214,22 @@ public sealed class RenumberGroupsViewModel : ObservableBase
             };
             for (int i = 0; i < test.Children.Count; i++)
             {
-                if (test.Children[i] is not ClashResultGroup g) continue;
-                var name = g.DisplayName ?? string.Empty;
-                t.Groups.Add(new GroupEntry { Index = i, Name = name, Excluded = leftOut.Contains((test.Guid, i, name)) });
+                var child = test.Children[i];
+                var single = child as ClashResult;
+                if (single == null && child is not ClashResultGroup) continue;
+                var name = child.DisplayName ?? string.Empty;
+                t.Groups.Add(new GroupEntry
+                {
+                    Index = i,
+                    Name = name,
+                    IsSingle = single != null,
+                    // Single clashes follow the statuses ticked in the Clash Grouper, so resolved ones aren't numbered.
+                    Locked = single != null && set.Statuses?.Count > 0 &&
+                             !set.Statuses.Contains(single.Status.ToString(), StringComparer.OrdinalIgnoreCase),
+                    Excluded = leftOut.Contains((test.Guid, i, name)),
+                });
             }
-            if (t.Groups.Count == 0) continue;
+            if (t.GroupCount + t.SingleCount == 0) continue;
 
             t.PropertyChanged += (_, e) =>
             {
@@ -237,7 +262,7 @@ public sealed class RenumberGroupsViewModel : ObservableBase
         // Not inside RowsView.DeferRefresh(): WPF throws when a list changes while its view is deferred.
         Rows.Clear();
         foreach (var t in Tests.Where(t => t.IsSelected))
-        foreach (var g in t.Groups)
+        foreach (var g in t.Groups.Where(IsShown))
         {
             var row = new RenumberRow { Test = t, Group = g, NewName = g.Name };
             row.PropertyChanged += (_, e) =>
@@ -256,13 +281,13 @@ public sealed class RenumberGroupsViewModel : ObservableBase
         Say(null, false);
         if (RenameByRules) ReadRuleNames();
 
-        var options = new RenumberOptions { RenameByRules = RenameByRules, RenumberAll = RenumberAll };
+        var options = new RenumberOptions { RenameByRules = RenameByRules, RenumberAll = RenumberAll, IncludeSingles = IncludeSingles };
         foreach (var test in Tests)
         {
             test.Warning = !test.Rules.NumberGroups
                 ? "Its rules have “Number the groups” turned off, so no numbers are added."
-                : RenameByRules && test.IsSelected && !test.HasRuleNames
-                    ? "Level and Grid need grids turned on (View › Grids & Levels › Show Grid). Its groups keep their names."
+                : RenameByRules && test.IsSelected && !HasRuleNames(test)
+                    ? "Level and Grid need grids turned on (View › Grids & Levels › Show Grid). Names stay as they are."
                     : null;
         }
         foreach (var rows in Rows.GroupBy(r => r.Test))
@@ -270,7 +295,7 @@ public sealed class RenumberGroupsViewModel : ObservableBase
             var byGroup = rows.ToDictionary(r => r.Group);
             foreach (var p in GroupRenumberer.Plan(rows.Key.Groups, rows.Key.Rules, options))
             {
-                var row = byGroup[p.Group];
+                if (!byGroup.TryGetValue(p.Group, out var row)) continue;
                 row.NewName = p.NewName;
                 row.Note = p.Changed || p.Group.Excluded ? p.Note : "No change";
                 row.IsChanged = p.Changed;
@@ -281,17 +306,19 @@ public sealed class RenumberGroupsViewModel : ObservableBase
         ChangeCount = Rows.Count(r => r.IsChanged);
         int same = Rows.Count(r => !r.IsChanged && r.IsIncluded), left = Rows.Count(r => !r.IsIncluded);
         Summary = Tests.Count == 0
-            ? "None of the clash tests have groups yet. Use Group Clashes to make some."
+            ? "The clash tests have no results to name. Run them first."
             : Rows.Count == 0
-                ? "Tick at least one test."
+                ? Tests.Any(t => t.IsSelected)
+                    ? "No groups in the ticked tests. Tick “Include single clashes” to number clashes that aren't in a group."
+                    : "Tick at least one test."
                 : $"{ChangeCount} to rename · {same} already fine" + (left > 0 ? $" · {left} left out" : "");
         CommandManager.InvalidateRequerySuggested();
     }
 
-    /// <summary>Asks the rules what each group's clashes would be called. Kept, as it can be slow.</summary>
+    /// <summary>Asks the rules what each group's clashes, or each single clash, would be called. Kept, as it can be slow.</summary>
     private void ReadRuleNames()
     {
-        var todo = Tests.Where(t => t.IsSelected && !t.HasRuleNames).ToList();
+        var todo = Tests.Where(t => t.IsSelected && !HasRuleNames(t)).ToList();
         if (todo.Count == 0) return;
         using (new WaitCursor())
         {
@@ -302,10 +329,16 @@ public sealed class RenumberGroupsViewModel : ObservableBase
                 if (ctx.Grid == null && t.Rules.Rules.Any(r => r.Kind is RuleKind.Level or RuleKind.NearestGrid)) continue;
                 var test = live.FirstOrDefault(x => x.Guid == t.Guid);
                 if (test == null) continue;
-                foreach (var g in t.Groups)
-                    if (test.Children[g.Index] is ClashResultGroup group)
-                        g.RuleNames = GroupPlanner.RuleNames(ctx, GroupPlanner.AllResults(group), t.Rules);
-                t.HasRuleNames = true;
+                foreach (var g in t.Groups.Where(g => IsShown(g) && g.RuleNames == null))
+                {
+                    var clashes = test.Children[g.Index] switch
+                    {
+                        ClashResultGroup group => GroupPlanner.AllResults(group),
+                        ClashResult single => new List<ClashResult> { single },
+                        _ => new List<ClashResult>(),
+                    };
+                    g.RuleNames = GroupPlanner.RuleNames(ctx, clashes, t.Rules);
+                }
             }
         }
     }
@@ -322,10 +355,10 @@ public sealed class RenumberGroupsViewModel : ObservableBase
 
         RenameResult result;
         using (new WaitCursor()) result = GroupRenamer.Apply(_doc, requests);
-        Logger.Info($"Renumber Groups: renamed {result.Renamed} of {requests.Count} groups in {tests} tests.");
+        Logger.Info($"Renumber Groups: renamed {result.Renamed} of {requests.Count} groups and single clashes in {tests} tests.");
 
         Load();
-        var text = $"Renamed {result.Renamed} group{(result.Renamed == 1 ? "" : "s")} in {tests} test{(tests == 1 ? "" : "s")}. " +
+        var text = $"Renamed {result.Renamed} in {tests} test{(tests == 1 ? "" : "s")}. " +
                    "Close this window and press Ctrl+Z to undo it all.";
         if (result.Errors.Count > 0)
             text += $"\n{result.Errors.Count} couldn't be renamed, for example {result.Errors[0]}.\nDetails are in {Logger.LogFilePath}";
