@@ -1,0 +1,47 @@
+<Project>
+    <!--
+        Writes PackageContents.xml for the bundle in $(BundleDir), listing every Navisworks
+        year whose DLL is in Contents\<year>. Shared by the dev deploy (NavisworksTools.csproj)
+        and the release package (Installer\Package.proj).
+
+        Navisworks series codes: 2024 = Nw21, 2025 = Nw22, 2026 = Nw23, 2027 = Nw24.
+        Roamer.exe skips any ComponentEntry without BOTH ModuleName and AppType ("ManagedPlugin"
+        for a .NET plugin); a bundle with no usable entry is ignored silently.
+
+        Manage only: Simulate has no Clash Detective.
+
+        Lines go through WriteLinesToFile, so no value may contain a semicolon.
+    -->
+    <Target Name="WritePackageContents">
+        <PropertyGroup>
+            <_Dll>NavisworksTools.dll</_Dll>
+            <_HelpAttr Condition="'$(AppHelpUrl)' != ''"> OnlineDocumentation=&quot;$(AppHelpUrl)&quot; HelpFile=&quot;$(AppHelpUrl)&quot;</_HelpAttr>
+            <_UrlAttr Condition="'$(AppHelpUrl)' != ''"> Url=&quot;$(AppHelpUrl)&quot;</_UrlAttr>
+        </PropertyGroup>
+        <ItemGroup>
+            <_BundleYear Include="2024" Series="Nw21" Condition="Exists('$(BundleDir)\Contents\2024\$(_Dll)')"/>
+            <_BundleYear Include="2025" Series="Nw22" Condition="Exists('$(BundleDir)\Contents\2025\$(_Dll)')"/>
+            <_BundleYear Include="2026" Series="Nw23" Condition="Exists('$(BundleDir)\Contents\2026\$(_Dll)')"/>
+            <_BundleYear Include="2027" Series="Nw24" Condition="Exists('$(BundleDir)\Contents\2027\$(_Dll)')"/>
+        </ItemGroup>
+        <ItemGroup>
+            <_SeriesAll Include="@(_BundleYear->'%(Series)')"/>
+        </ItemGroup>
+        <PropertyGroup>
+            <!-- First and last year present (items are in year order). -->
+            <_SeriesList>@(_SeriesAll)</_SeriesList>
+            <_SeriesMin>$(_SeriesList.Split(';')[0])</_SeriesMin>
+            <_SeriesMax>$(_SeriesList.Substring($([MSBuild]::Add($(_SeriesList.LastIndexOf(';')), 1))))</_SeriesMax>
+        </PropertyGroup>
+        <ItemGroup>
+            <_PcLine Include="&lt;%3Fxml version=&quot;1.0&quot; encoding=&quot;utf-8&quot;%3F&gt;"/>
+            <_PcLine Include="&lt;ApplicationPackage SchemaVersion=&quot;1.0&quot; AutodeskProduct=&quot;Navisworks&quot; ProductType=&quot;Application&quot; Name=&quot;$(AppName)&quot; Description=&quot;$(AppDescription)&quot; AppVersion=&quot;$(AppVersion)&quot; FriendlyVersion=&quot;$(AppVersion)&quot; Author=&quot;$(AppAuthor)&quot; ProductCode=&quot;$(AppProductCode)&quot; UpgradeCode=&quot;$(AppUpgradeCode)&quot;$(_HelpAttr)&gt;"/>
+            <_PcLine Include="  &lt;CompanyDetails Name=&quot;$(AppAuthor)&quot;$(_UrlAttr) /&gt;"/>
+            <_PcLine Include="  &lt;RuntimeRequirements OS=&quot;Win64&quot; Platform=&quot;NAVMAN&quot; SeriesMin=&quot;$(_SeriesMin)&quot; SeriesMax=&quot;$(_SeriesMax)&quot; /&gt;"/>
+            <_PcLine Include="  &lt;Components Description=&quot;Navisworks %(_BundleYear.Identity)&quot;&gt;&lt;RuntimeRequirements OS=&quot;Win64&quot; Platform=&quot;NAVMAN&quot; SeriesMin=&quot;%(_BundleYear.Series)&quot; SeriesMax=&quot;%(_BundleYear.Series)&quot; /&gt;&lt;ComponentEntry AppName=&quot;$(AppName)&quot; Version=&quot;$(AppVersion)&quot; AppType=&quot;ManagedPlugin&quot; ModuleName=&quot;./Contents/%(_BundleYear.Identity)/$(_Dll)&quot; AppDescription=&quot;$(AppDescription)&quot; /&gt;&lt;/Components&gt;"/>
+            <_PcLine Include="&lt;/ApplicationPackage&gt;"/>
+        </ItemGroup>
+        <WriteLinesToFile Condition="'@(_BundleYear)' != ''" File="$(BundleDir)\PackageContents.xml" Lines="@(_PcLine)"
+                          Overwrite="true" WriteOnlyWhenDifferent="true" ContinueOnError="$(BundleContinueOnError)"/>
+    </Target>
+</Project>

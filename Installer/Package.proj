@@ -1,0 +1,106 @@
+<Project DefaultTargets="Package">
+    <!--
+        Builds the release package:
+
+          dist\stage\ValorVDC.NavisworksTools.bundle\    the clean bundle (no .pdb files)
+          dist\ValorVDC.NavisworksTools_<ver>.zip        upload this to the Autodesk App Store
+          dist\ValorVDC.NavisworksTools_<ver>.msi        our own installer (Windows only)
+
+        Double-click Installer\build-installer.cmd, or from the repo folder:
+          dotnet msbuild Installer\Package.proj
+
+        Every year (2024-2027) is compiled against the API package from NuGet, so no Navisworks
+        install is needed. -p:Years="2024;2027" builds only some.
+
+        Signing (Windows): the DLLs are signed before they go into the zip and MSI, then the MSI
+        itself, with the same Azure account as BIM Tools (Installer\signing.json). Needs signtool
+        from the Windows SDK and an "az login". If signing is set up but fails, the build fails,
+        so an unsigned package can't go out by mistake. -p:Sign=false skips it for a test build.
+
+        The App Store builds its own MSI from the zip; ours is for handing the plugin out
+        directly. Both install the same bundle, so don't install both on one PC.
+    -->
+    <Import Project="..\Directory.Build.props"/>
+
+    <PropertyGroup>
+        <RepoDir>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..'))</RepoDir>
+        <DistDir Condition="'$(DistDir)' == ''">$(RepoDir)\dist</DistDir>
+        <StageDir>$(DistDir)\stage</StageDir>
+        <BundleDir>$(StageDir)\$(BundleName).bundle</BundleDir>
+        <ZipFile>$(DistDir)\$(BundleName)_$(AppVersion).zip</ZipFile>
+        <MsiFile>$(DistDir)\$(BundleName)_$(AppVersion).msi</MsiFile>
+        <PluginProject>$(RepoDir)\NavisworksTools\NavisworksTools.csproj</PluginProject>
+        <InstallerProject>$(MSBuildThisFileDirectory)Installer.wixproj</InstallerProject>
+        <Years Condition="'$(Years)' == ''">2024;2025;2026;2027</Years>
+        <BuildMsi Condition="'$(BuildMsi)' == '' and '$(OS)' == 'Windows_NT'">true</BuildMsi>
+        <Sign Condition="'$(Sign)' == '' and '$(OS)' == 'Windows_NT'">true</Sign>
+
+        <PackagesDir>$(NUGET_PACKAGES)</PackagesDir>
+        <PackagesDir Condition="'$(PackagesDir)' == ''">$([System.Environment]::GetFolderPath(SpecialFolder.UserProfile))\.nuget\packages</PackagesDir>
+        <SigningClient>$(PackagesDir)\microsoft.trusted.signing.client\$(SigningClientVersion)\bin\x64\Azure.CodeSigning.Dlib.dll</SigningClient>
+        <SigningConfig Condition="'$(SigningConfig)' == ''">$(MSBuildThisFileDirectory)signing.json</SigningConfig>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <Year Include="$(Years)"/>
+    </ItemGroup>
+
+    <!-- Checks signing before the builds, so a missing tool shows up straight away. -->
+    <Target Name="FindSigning" Condition="'$(Sign)' == 'true'">
+        <ItemGroup>
+            <_SignTool Include="C:\Program Files (x86)\Windows Kits\10\bin\10.*\x64\signtool.exe"/>
+        </ItemGroup>
+        <PropertyGroup>
+            <!-- The last one listed is the newest SDK. -->
+            <_NewestSignTool>%(_SignTool.FullPath)</_NewestSignTool>
+            <SignToolExe Condition="'$(SignToolExe)' == ''">$(_NewestSignTool)</SignToolExe>
+        </PropertyGroup>
+        <Error Condition="'$(SignToolExe)' == ''" Text="signtool.exe not found. Install the Windows SDK, or build unsigned with: build-installer.cmd -p:Sign=false"/>
+        <Error Condition="!Exists('$(SigningConfig)')" Text="Signing settings not found: $(SigningConfig). To build unsigned: build-installer.cmd -p:Sign=false"/>
+    </Target>
+
+    <Target Name="Package" DependsOnTargets="FindSigning">
+        <RemoveDir Directories="$(StageDir)"/>
+        <Delete Files="$(ZipFile);$(MsiFile)"/>
+
+        <!-- One restore fetches the API packages for every year (and the signing client if needed). -->
+        <MSBuild Projects="$(PluginProject)" Targets="Restore"
+                 Properties="Configuration=Release N27;FetchSigningClient=$(Sign);ForRestore=true"/>
+
+        <!-- Release build per year; the project's deploy step copies each into our bundle. -->
+        <MSBuild Projects="$(PluginProject)" Targets="Rebuild"
+                 Properties="Configuration=Release N$([System.String]::Copy('%(Year.Identity)').Substring(2));BundleDir=$(BundleDir);IncludePdb=false;BundleContinueOnError=false"/>
+        <Error Condition="!Exists('$(BundleDir)\PackageContents.xml')" Text="The bundle has no PackageContents.xml; no year built."/>
+
+        <!-- Sign the staged DLLs first, so both the zip and the MSI carry signed ones. -->
+        <PropertyGroup>
+            <_SignArgs>/fd SHA256 /tr "http://timestamp.acs.microsoft.com" /td SHA256 /dlib "$(SigningClient)" /dmdf "$(SigningConfig)"</_SignArgs>
+            <_SignHelp>Signing failed; see the lines above. If it is a sign-in problem, run "az login" and try again. To build unsigned: build-installer.cmd -p:Sign=false</_SignHelp>
+        </PropertyGroup>
+        <ItemGroup>
+            <_PluginDll Include="$(BundleDir)\Contents\%(Year.Identity)\NavisworksTools.dll"/>
+        </ItemGroup>
+        <Exec Condition="'$(Sign)' == 'true'" Command="&quot;$(SignToolExe)&quot; sign $(_SignArgs) @(_PluginDll->'&quot;%(FullPath)&quot;', ' ')" ContinueOnError="ErrorAndContinue"/>
+        <Error Condition="'$(Sign)' == 'true' and '$(MSBuildLastTaskResult)' == 'false'" Text="$(_SignHelp)"/>
+        <Exec Condition="'$(Sign)' == 'true'" Command="&quot;$(SignToolExe)&quot; verify /pa @(_PluginDll->'&quot;%(FullPath)&quot;', ' ')"/>
+
+        <!-- The zip holds the .bundle folder itself, which is what the App Store expects. -->
+        <ZipDirectory SourceDirectory="$(StageDir)" DestinationFile="$(ZipFile)" Overwrite="true"/>
+
+        <MSBuild Condition="'$(BuildMsi)' == 'true'" Projects="$(InstallerProject)" Targets="Restore"
+                 Properties="Configuration=Release;BundleDir=$(BundleDir);DistDir=$(DistDir);ForRestore=true"/>
+        <MSBuild Condition="'$(BuildMsi)' == 'true'" Projects="$(InstallerProject)" Targets="Rebuild"
+                 Properties="Configuration=Release;BundleDir=$(BundleDir);DistDir=$(DistDir)"/>
+
+        <!-- /d is the name Windows shows in the "allow this app" prompt. -->
+        <Exec Condition="'$(Sign)' == 'true' and '$(BuildMsi)' == 'true'" Command="&quot;$(SignToolExe)&quot; sign /d &quot;$(AppTitle)&quot; $(_SignArgs) &quot;$(MsiFile)&quot;" ContinueOnError="ErrorAndContinue"/>
+        <Error Condition="'$(Sign)' == 'true' and '$(BuildMsi)' == 'true' and '$(MSBuildLastTaskResult)' == 'false'" Text="$(_SignHelp)"/>
+        <Exec Condition="'$(Sign)' == 'true' and '$(BuildMsi)' == 'true'" Command="&quot;$(SignToolExe)&quot; verify /pa &quot;$(MsiFile)&quot;"/>
+
+        <Message Importance="high" Text="Navisworks versions: @(Year, ', ')"/>
+        <Message Importance="high" Text="App Store zip: $(ZipFile)"/>
+        <Message Condition="'$(BuildMsi)' == 'true'" Importance="high" Text="Installer:     $(MsiFile)"/>
+        <Message Condition="'$(BuildMsi)' != 'true'" Importance="high" Text="Skipped the MSI: it can only be built on Windows."/>
+        <Warning Condition="'$(Sign)' != 'true'" Text="NOT SIGNED. Fine for testing; build without -p:Sign=false on Windows before handing it out."/>
+    </Target>
+</Project>

@@ -1,0 +1,38 @@
+<!--
+    Installs the bundle for all users at
+      %ProgramData%\Autodesk\ApplicationPlugins\ValorVDC.NavisworksTools.bundle
+    which every Navisworks Manage 2024-2027 loads at start-up. Needs admin rights, like the
+    App Store's own installers. A newer version replaces an older one (same UpgradeCode);
+    uninstall from Windows Settings > Apps.
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+    <Package Name="$(var.AppTitle)"
+             Manufacturer="$(var.AppAuthor)"
+             Version="$(var.AppVersion)"
+             UpgradeCode="$(var.AppUpgradeCode)"
+             Scope="perMachine"
+             Compressed="yes">
+
+        <MajorUpgrade DowngradeErrorMessage="A newer version of [ProductName] is already installed."/>
+        <MediaTemplate EmbedCab="yes"/>
+
+        <!-- Windows Settings > Apps entry. -->
+        <Property Id="ARPNOMODIFY" Value="1"/>
+        <Property Id="ARPNOREPAIR" Value="1"/>
+        <?if $(var.AppHelpUrl) != "" ?>
+        <Property Id="ARPHELPLINK" Value="$(var.AppHelpUrl)"/>
+        <?endif?>
+
+        <StandardDirectory Id="CommonAppDataFolder">
+            <Directory Id="AutodeskDir" Name="Autodesk">
+                <Directory Id="PluginsDir" Name="ApplicationPlugins">
+                    <Directory Id="INSTALLFOLDER" Name="$(var.BundleName).bundle"/>
+                </Directory>
+            </Directory>
+        </StandardDirectory>
+
+        <Feature Id="Main">
+            <Files Directory="INSTALLFOLDER" Include="$(var.BundleDir)\**"/>
+        </Feature>
+    </Package>
+</Wix>

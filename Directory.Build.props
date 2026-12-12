@@ -2,11 +2,26 @@
     <PropertyGroup>
         <!-- Ignore macOS metadata files created when the repo is edited from a Mac -->
         <DefaultItemExcludes>$(DefaultItemExcludes);**/._*</DefaultItemExcludes>
+    </PropertyGroup>
 
-        <!-- Adjust these paths if your installs are elsewhere -->
-        <NavisInstallDir_2024>C:\Program Files\Autodesk\Navisworks Manage 2024</NavisInstallDir_2024>
-        <NavisInstallDir_2025>C:\Program Files\Autodesk\Navisworks Manage 2025</NavisInstallDir_2025>
-        <NavisInstallDir_2026>C:\Program Files\Autodesk\Navisworks Manage 2026</NavisInstallDir_2026>
-        <NavisInstallDir_2027>C:\Program Files\Autodesk\Navisworks Manage 2027</NavisInstallDir_2027>
+    <!--
+        App details used by the bundle's PackageContents.xml and the MSI. Bump AppVersion for
+        every release; keep the UpgradeCode forever (it is how an install finds older versions).
+        BundleName must be unique across all Autodesk bundles (App Store rule), hence the
+        company prefix. The DLL keeps its own name.
+    -->
+    <PropertyGroup>
+        <AppVersion>1.0.0</AppVersion>
+        <AppName>NavisworksTools</AppName>
+        <AppTitle>BIM Tools for Navisworks</AppTitle>
+        <AppAuthor>ValorVDC</AppAuthor>
+        <AppDescription>Clash grouping, clash test matrix, run-and-group, and clash export for Navisworks Manage</AppDescription>
+        <!-- Optional: a public help page, shown by Navisworks/App Manager when set. -->
+        <AppHelpUrl></AppHelpUrl>
+        <BundleName>ValorVDC.NavisworksTools</BundleName>
+        <AppProductCode>{34E348A0-D00B-4462-83EF-5DFE97DC38B1}</AppProductCode>
+        <AppUpgradeCode>{F2F5B6EC-9F78-42C3-98BF-174FD609529C}</AppUpgradeCode>
+        <!-- Same Azure signing client version as BimTools\SignTool\sign.bat. -->
+        <SigningClientVersion>1.0.60</SigningClientVersion>
     </PropertyGroup>
 </Project>

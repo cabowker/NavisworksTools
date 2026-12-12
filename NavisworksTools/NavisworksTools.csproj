@@ -14,7 +14,7 @@
             One configuration per Navisworks release, like the BIM Tools Revit add-in:
             "Debug N27" builds a debug DLL against Navisworks 2027, "Release N24" a release
             DLL against 2024, and so on. Plain Debug/Release (e.g. from the command line)
-            build against the newest Navisworks installed, or the one given by -p:NavisYear=YYYY.
+            build against 2027, or the year given by -p:NavisYear=YYYY.
         -->
         <Configurations>Debug N24;Debug N25;Debug N26;Debug N27;Release N24;Release N25;Release N26;Release N27;Debug;Release</Configurations>
         <NavisBuild Condition="$(Configuration.StartsWith('Release'))">Release</NavisBuild>
@@ -23,15 +23,13 @@
         <NavisYear Condition="'$(NavisYear)' == '' and $(Configuration.EndsWith(' N25'))">2025</NavisYear>
         <NavisYear Condition="'$(NavisYear)' == '' and $(Configuration.EndsWith(' N26'))">2026</NavisYear>
         <NavisYear Condition="'$(NavisYear)' == '' and $(Configuration.EndsWith(' N27'))">2027</NavisYear>
-        <NavisYear Condition="'$(NavisYear)' == '' and Exists('$(NavisInstallDir_2027)\Autodesk.Navisworks.Api.dll')">2027</NavisYear>
-        <NavisYear Condition="'$(NavisYear)' == '' and Exists('$(NavisInstallDir_2026)\Autodesk.Navisworks.Api.dll')">2026</NavisYear>
-        <NavisYear Condition="'$(NavisYear)' == '' and Exists('$(NavisInstallDir_2025)\Autodesk.Navisworks.Api.dll')">2025</NavisYear>
-        <NavisYear Condition="'$(NavisYear)' == '' and Exists('$(NavisInstallDir_2024)\Autodesk.Navisworks.Api.dll')">2024</NavisYear>
-        <NavisYear Condition="'$(NavisYear)' == ''">2026</NavisYear>
-        <NavisDir Condition="'$(NavisYear)' == '2024'">$(NavisInstallDir_2024)</NavisDir>
-        <NavisDir Condition="'$(NavisYear)' == '2025'">$(NavisInstallDir_2025)</NavisDir>
-        <NavisDir Condition="'$(NavisYear)' == '2026'">$(NavisInstallDir_2026)</NavisDir>
-        <NavisDir Condition="'$(NavisYear)' == '2027'">$(NavisInstallDir_2027)</NavisDir>
+        <NavisYear Condition="'$(NavisYear)' == ''">2027</NavisYear>
+
+        <!-- Navisworks API package version for each year (see the references below). -->
+        <NavisApiVersion Condition="'$(NavisYear)' == '2024'">2024.0.0</NavisApiVersion>
+        <NavisApiVersion Condition="'$(NavisYear)' == '2025'">2025.0.0</NavisApiVersion>
+        <NavisApiVersion Condition="'$(NavisYear)' == '2026'">2026.0.1</NavisApiVersion>
+        <NavisApiVersion Condition="'$(NavisYear)' == '2027'">2027.0.0</NavisApiVersion>
 
         <OutputPath>bin\$(NavisYear)\$(NavisBuild)\</OutputPath>
         <DefineConstants>$(DefineConstants);NAVIS_$(NavisYear)</DefineConstants>
@@ -50,97 +48,35 @@
         <DefineConstants>$(DefineConstants);TRACE</DefineConstants>
     </PropertyGroup>
 
+    <!--
+        The Navisworks API comes from NuGet, so no Navisworks install is needed to compile any
+        year. Speckle.Navisworks.API holds Autodesk's own signed DLLs. They are only compiled
+        against, never shipped: Navisworks supplies its own at run time (Private=false).
+
+        PackageDownload fetches every year in one restore, so switching between Debug N24 and
+        Debug N27 doesn't need a new restore. Versions in [brackets] are exact.
+    -->
+    <ItemGroup>
+        <PackageDownload Include="Speckle.Navisworks.API" Version="[2024.0.0];[2025.0.0];[2026.0.1];[2027.0.0]"/>
+        <!-- Azure signing client; only needed for signed release packages (Installer\Package.proj). -->
+        <PackageDownload Include="Microsoft.Trusted.Signing.Client" Version="[$(SigningClientVersion)]" Condition="'$(FetchSigningClient)' == 'true'"/>
+    </ItemGroup>
+    <PropertyGroup>
+        <NuGetPackageRoot Condition="'$(NuGetPackageRoot)' == ''">$([System.Environment]::GetFolderPath(SpecialFolder.UserProfile))\.nuget\packages\</NuGetPackageRoot>
+        <NavisApiDir>$(NuGetPackageRoot)speckle.navisworks.api\$(NavisApiVersion)\lib\net48\</NavisApiDir>
+    </PropertyGroup>
+    <ItemGroup>
+        <Reference Include="Autodesk.Navisworks.Api" HintPath="$(NavisApiDir)Autodesk.Navisworks.Api.dll" Private="false"/>
+        <Reference Include="Autodesk.Navisworks.Clash" HintPath="$(NavisApiDir)Autodesk.Navisworks.Clash.dll" Private="false"/>
+        <Reference Include="Autodesk.Navisworks.ComApi" HintPath="$(NavisApiDir)Autodesk.Navisworks.ComApi.dll" Private="false"/>
+        <Reference Include="Autodesk.Navisworks.Interop.ComApi" HintPath="$(NavisApiDir)Autodesk.Navisworks.Interop.ComApi.dll" Private="false"/>
+    </ItemGroup>
+
     <!-- A clear message instead of hundreds of "Autodesk could not be found" errors. -->
-    <Target Name="CheckNavisworksInstalled" BeforeTargets="ResolveAssemblyReferences">
-        <Error Condition="!Exists('$(NavisDir)\Autodesk.Navisworks.Api.dll')"
-               Text="Navisworks Manage $(NavisYear) isn't installed at '$(NavisDir)'. Pick a configuration for a version you have installed (for example Debug N27), or fix the path in Directory.Build.props."/>
+    <Target Name="CheckNavisworksApi" BeforeTargets="ResolveAssemblyReferences">
+        <Error Condition="!Exists('$(NavisApiDir)Autodesk.Navisworks.Api.dll')"
+               Text="The Navisworks $(NavisYear) API package isn't in '$(NavisApiDir)'. Restore NuGet packages (right-click the solution in Rider), then build again."/>
     </Target>
-
-    <!-- Ribbon layout XML (copied next to the DLL during build) -->
-
-    <ItemGroup Condition="'$(NavisYear)' == '2024'">
-        <Reference Include="Autodesk.Navisworks.Api">
-            <HintPath>$(NavisInstallDir_2024)\Autodesk.Navisworks.Api.dll</HintPath>
-            <Private>false</Private>
-        </Reference>
-        <Reference Include="Autodesk.Navisworks.Clash">
-            <HintPath>$(NavisInstallDir_2024)\Autodesk.Navisworks.Clash.dll</HintPath>
-            <Private>false</Private>
-        </Reference>
-        <Reference Include="Autodesk.Navisworks.ComApi">
-            <HintPath>$(NavisInstallDir_2024)\Autodesk.Navisworks.ComApi.dll</HintPath>
-            <Private>false</Private>
-        </Reference>
-        <Reference Include="Autodesk.Navisworks.Interop.ComApi">
-            <HintPath>$(NavisInstallDir_2024)\Autodesk.Navisworks.Interop.ComApi.dll</HintPath>
-            <Private>false</Private>
-        </Reference>
-    </ItemGroup>
-
-    <ItemGroup Condition="'$(NavisYear)' == '2025'">
-        <Reference Include="Autodesk.Navisworks.Api">
-            <HintPath>$(NavisInstallDir_2025)\Autodesk.Navisworks.Api.dll</HintPath>
-            <Private>false</Private>
-        </Reference>
-        <Reference Include="Autodesk.Navisworks.Clash">
-            <HintPath>$(NavisInstallDir_2025)\Autodesk.Navisworks.Clash.dll</HintPath>
-            <Private>false</Private>
-        </Reference>
-        <Reference Include="Autodesk.Navisworks.ComApi">
-            <HintPath>$(NavisInstallDir_2025)\Autodesk.Navisworks.ComApi.dll</HintPath>
-            <Private>false</Private>
-        </Reference>
-        <Reference Include="Autodesk.Navisworks.Interop.ComApi">
-            <HintPath>$(NavisInstallDir_2025)\Autodesk.Navisworks.Interop.ComApi.dll</HintPath>
-            <Private>false</Private>
-        </Reference>
-    </ItemGroup>
-
-    <ItemGroup Condition="'$(NavisYear)' == '2026'">
-        <Reference Include="Autodesk.Navisworks.Api">
-            <HintPath>$(NavisInstallDir_2026)\Autodesk.Navisworks.Api.dll</HintPath>
-            <Private>false</Private>
-        </Reference>
-        <Reference Include="Autodesk.Navisworks.Clash">
-            <HintPath>$(NavisInstallDir_2026)\Autodesk.Navisworks.Clash.dll</HintPath>
-            <Private>false</Private>
-        </Reference>
-        <Reference Include="Autodesk.Navisworks.ComApi">
-            <HintPath>$(NavisInstallDir_2026)\Autodesk.Navisworks.ComApi.dll</HintPath>
-            <Private>false</Private>
-        </Reference>
-        <Reference Include="Autodesk.Navisworks.Interop.ComApi">
-            <HintPath>$(NavisInstallDir_2026)\Autodesk.Navisworks.Interop.ComApi.dll</HintPath>
-            <Private>false</Private>
-        </Reference>
-        <Reference Include="AdWindows">
-            <HintPath>$(NavisInstallDir_2026)\AdWindows.dll</HintPath>
-            <Private>false</Private>
-        </Reference>
-        <Reference Include="navisworks.gui.roamer">
-            <HintPath>$(NavisInstallDir_2026)\navisworks.gui.roamer.dll</HintPath>
-            <Private>false</Private>
-        </Reference>
-    </ItemGroup>
-
-    <ItemGroup Condition="'$(NavisYear)' == '2027'">
-        <Reference Include="Autodesk.Navisworks.Api">
-            <HintPath>$(NavisInstallDir_2027)\Autodesk.Navisworks.Api.dll</HintPath>
-            <Private>false</Private>
-        </Reference>
-        <Reference Include="Autodesk.Navisworks.Clash">
-            <HintPath>$(NavisInstallDir_2027)\Autodesk.Navisworks.Clash.dll</HintPath>
-            <Private>false</Private>
-        </Reference>
-        <Reference Include="Autodesk.Navisworks.ComApi">
-            <HintPath>$(NavisInstallDir_2027)\Autodesk.Navisworks.ComApi.dll</HintPath>
-            <Private>false</Private>
-        </Reference>
-        <Reference Include="Autodesk.Navisworks.Interop.ComApi">
-            <HintPath>$(NavisInstallDir_2027)\Autodesk.Navisworks.Interop.ComApi.dll</HintPath>
-            <Private>false</Private>
-        </Reference>
-    </ItemGroup>
 
     <ItemGroup>
         <Reference Include="WindowsFormsIntegration" />
@@ -150,7 +86,7 @@
     <!--
         Deploys the plugin as an Autodesk app bundle after a successful build:
 
-          %AppData%\Autodesk\ApplicationPlugins\NavisworksTools.bundle\
+          %AppData%\Autodesk\ApplicationPlugins\ValorVDC.NavisworksTools.bundle\
             PackageContents.xml          which DLL each Navisworks version loads
             Contents\2024\NavisworksTools.dll, en-US\ClashGroupingRibbon.xml, icons
             Contents\2027\...
@@ -159,47 +95,44 @@
         2024-2027 all load bundles. One bundle serves every version, and it is the format the
         Autodesk App Store needs. Each build fills in its own year; PackageContents.xml lists
         every year that has been built. Copies are skipped if Navisworks has the DLL locked.
+
+        Installer\Package.proj builds release packages by passing its own BundleDir, with
+        IncludePdb=false and BundleContinueOnError=false (a failed copy then fails the build).
     -->
+    <PropertyGroup>
+        <DevBundle Condition="'$(BundleDir)' == ''">true</DevBundle>
+        <BundleDir Condition="'$(BundleDir)' == ''">$(AppData)\Autodesk\ApplicationPlugins\$(BundleName).bundle</BundleDir>
+        <IncludePdb Condition="'$(IncludePdb)' == ''">true</IncludePdb>
+        <BundleContinueOnError Condition="'$(BundleContinueOnError)' == ''">true</BundleContinueOnError>
+    </PropertyGroup>
+
+    <Import Project="..\build\Bundle.targets"/>
+
     <Target Name="DeployPlugin" AfterTargets="Build">
         <PropertyGroup>
-            <BundleDir>$(AppData)\Autodesk\ApplicationPlugins\$(AssemblyName).bundle</BundleDir>
             <YearDir>$(BundleDir)\Contents\$(NavisYear)</YearDir>
             <LegacyPluginDir>$(AppData)\Autodesk\Navisworks Manage $(NavisYear)\Plugins\$(AssemblyName)</LegacyPluginDir>
+            <!-- The bundle's name before it got the company prefix. -->
+            <OldBundleDir>$(AppData)\Autodesk\ApplicationPlugins\$(AssemblyName).bundle</OldBundleDir>
         </PropertyGroup>
 
-        <Copy SourceFiles="$(OutputPath)$(AssemblyName).dll" DestinationFolder="$(YearDir)" SkipUnchangedFiles="true" ContinueOnError="true"/>
-        <Copy SourceFiles="$(OutputPath)$(AssemblyName).pdb" DestinationFolder="$(YearDir)" SkipUnchangedFiles="true" ContinueOnError="true"
-              Condition="Exists('$(OutputPath)$(AssemblyName).pdb')"/>
+        <Copy SourceFiles="$(OutputPath)$(AssemblyName).dll" DestinationFolder="$(YearDir)" SkipUnchangedFiles="true" ContinueOnError="$(BundleContinueOnError)"/>
+        <Copy SourceFiles="$(OutputPath)$(AssemblyName).pdb" DestinationFolder="$(YearDir)" SkipUnchangedFiles="true" ContinueOnError="$(BundleContinueOnError)"
+              Condition="'$(IncludePdb)' == 'true' and Exists('$(OutputPath)$(AssemblyName).pdb')"/>
         <!-- The ribbon layout is looked up in en-US next to the DLL; icons relative to it and to the DLL. -->
-        <Copy SourceFiles="ClashGroupingRibbon.xml" DestinationFolder="$(YearDir)\en-US" SkipUnchangedFiles="true" ContinueOnError="true"/>
+        <Copy SourceFiles="ClashGroupingRibbon.xml" DestinationFolder="$(YearDir)\en-US" SkipUnchangedFiles="true" ContinueOnError="$(BundleContinueOnError)"/>
         <!-- Every PNG in Resources, so new button icons ship without editing this file (skips macOS ._ files). -->
         <ItemGroup>
             <BundleIcon Include="Resources\*.png" Exclude="Resources\._*"/>
         </ItemGroup>
-        <Copy SourceFiles="@(BundleIcon)" DestinationFolder="$(YearDir)\en-US\Resources" SkipUnchangedFiles="true" ContinueOnError="true"/>
-        <Copy SourceFiles="@(BundleIcon)" DestinationFolder="$(YearDir)\Resources" SkipUnchangedFiles="true" ContinueOnError="true"/>
+        <Copy SourceFiles="@(BundleIcon)" DestinationFolder="$(YearDir)\en-US\Resources" SkipUnchangedFiles="true" ContinueOnError="$(BundleContinueOnError)"/>
+        <Copy SourceFiles="@(BundleIcon)" DestinationFolder="$(YearDir)\Resources" SkipUnchangedFiles="true" ContinueOnError="$(BundleContinueOnError)"/>
 
-        <!--
-            Navisworks series codes: 2024 = Nw21, 2025 = Nw22, 2026 = Nw23, 2027 = Nw24.
-            Roamer.exe skips any ComponentEntry without BOTH ModuleName and AppType ("ManagedPlugin"
-            for a .NET plugin); a bundle with no usable entry is ignored silently.
-        -->
-        <ItemGroup>
-            <BundleYear Include="2024" Series="Nw21" Condition="Exists('$(BundleDir)\Contents\2024\$(AssemblyName).dll')"/>
-            <BundleYear Include="2025" Series="Nw22" Condition="Exists('$(BundleDir)\Contents\2025\$(AssemblyName).dll')"/>
-            <BundleYear Include="2026" Series="Nw23" Condition="Exists('$(BundleDir)\Contents\2026\$(AssemblyName).dll')"/>
-            <BundleYear Include="2027" Series="Nw24" Condition="Exists('$(BundleDir)\Contents\2027\$(AssemblyName).dll')"/>
-            <BundleLine Include="&lt;%3Fxml version=&quot;1.0&quot; encoding=&quot;utf-8&quot;%3F&gt;"/>
-            <BundleLine Include="&lt;ApplicationPackage SchemaVersion=&quot;1.0&quot; AutodeskProduct=&quot;Navisworks&quot; ProductType=&quot;Application&quot; Name=&quot;NavisworksTools&quot; Description=&quot;Clash grouping and clash export for Navisworks Manage&quot; AppVersion=&quot;1.0.0&quot; FriendlyVersion=&quot;1.0.0&quot; Author=&quot;ValorVDC&quot; ProductCode=&quot;{34E348A0-D00B-4462-83EF-5DFE97DC38B1}&quot; UpgradeCode=&quot;{F2F5B6EC-9F78-42C3-98BF-174FD609529C}&quot;&gt;"/>
-            <BundleLine Include="  &lt;CompanyDetails Name=&quot;ValorVDC&quot; /&gt;"/>
-            <BundleLine Include="  &lt;RuntimeRequirements OS=&quot;Win64&quot; Platform=&quot;NAVMAN&quot; SeriesMin=&quot;Nw21&quot; SeriesMax=&quot;Nw24&quot; /&gt;"/>
-            <BundleLine Include="  &lt;Components Description=&quot;Navisworks Manage %(BundleYear.Identity)&quot;&gt;&lt;RuntimeRequirements OS=&quot;Win64&quot; Platform=&quot;NAVMAN&quot; SeriesMin=&quot;%(BundleYear.Series)&quot; SeriesMax=&quot;%(BundleYear.Series)&quot; /&gt;&lt;ComponentEntry AppName=&quot;NavisworksTools&quot; Version=&quot;1.0.0&quot; AppType=&quot;ManagedPlugin&quot; ModuleName=&quot;./Contents/%(BundleYear.Identity)/$(AssemblyName).dll&quot; AppDescription=&quot;Clash grouping and clash export&quot; /&gt;&lt;/Components&gt;"/>
-            <BundleLine Include="&lt;/ApplicationPackage&gt;"/>
-        </ItemGroup>
-        <WriteLinesToFile File="$(BundleDir)\PackageContents.xml" Lines="@(BundleLine)" Overwrite="true" WriteOnlyWhenDifferent="true" ContinueOnError="true"/>
+        <CallTarget Targets="WritePackageContents"/>
 
-        <!-- Remove the old per-version deploy so 2024 doesn't load the plugin twice. -->
-        <RemoveDir Directories="$(LegacyPluginDir)" Condition="Exists('$(LegacyPluginDir)')" ContinueOnError="true"/>
+        <!-- Dev machine only: remove older deploys so Navisworks doesn't load the plugin twice. -->
+        <RemoveDir Directories="$(LegacyPluginDir)" Condition="'$(DevBundle)' == 'true' and Exists('$(LegacyPluginDir)')" ContinueOnError="true"/>
+        <RemoveDir Directories="$(OldBundleDir)" Condition="'$(DevBundle)' == 'true' and Exists('$(OldBundleDir)')" ContinueOnError="true"/>
 
         <Message Text="Deployed Navisworks $(NavisYear) build to $(BundleDir)" Importance="high"/>
     </Target>

@@ -9,3 +9,5 @@ riderModule.iml
 # IDE / per-user files
 .idea/
 *.DotSettings.user
+# Release packages (Installer\Package.proj)
+/dist/

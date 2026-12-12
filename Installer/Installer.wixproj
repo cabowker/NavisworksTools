@@ -1,0 +1,23 @@
+<Project Sdk="WixToolset.Sdk/5.0.2">
+    <!--
+        The MSI for handing the plugin out directly. Built by Package.proj, which stages the
+        bundle first and passes BundleDir; building this on its own needs that bundle to exist.
+        WiX comes from NuGet, so nothing needs installing (Windows only).
+    -->
+    <Import Project="..\Directory.Build.props" Condition="'$(AppVersion)' == ''"/>
+
+    <PropertyGroup>
+        <DistDir Condition="'$(DistDir)' == ''">$(MSBuildThisFileDirectory)..\dist</DistDir>
+        <BundleDir Condition="'$(BundleDir)' == ''">$(DistDir)\stage\$(BundleName).bundle</BundleDir>
+        <OutputName>$(BundleName)_$(AppVersion)</OutputName>
+        <OutputPath>$(DistDir)\</OutputPath>
+        <InstallerPlatform>x64</InstallerPlatform>
+        <SuppressPdbOutput>true</SuppressPdbOutput>
+        <DefineConstants>BundleDir=$(BundleDir);BundleName=$(BundleName);AppVersion=$(AppVersion);AppTitle=$(AppTitle);AppAuthor=$(AppAuthor);AppUpgradeCode=$(AppUpgradeCode);AppHelpUrl=$(AppHelpUrl)</DefineConstants>
+    </PropertyGroup>
+
+    <Target Name="CheckBundle" BeforeTargets="CoreCompile">
+        <Error Condition="!Exists('$(BundleDir)\PackageContents.xml')"
+               Text="No bundle at $(BundleDir). Build with Installer\Package.proj (or build-installer.cmd), not this project alone."/>
+    </Target>
+</Project>
