@@ -8,7 +8,18 @@
         <RootNamespace>NavisworksClashGrouping</RootNamespace>
         <AssemblyName>NavisworksTools</AssemblyName>
         <ProjectGuid>{962A3007-68F3-41D0-8046-7658764D8F22}</ProjectGuid>
-        <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+
+        <!-- The version comes from AppVersion in Directory.Build.props (the update check compares it);
+             everything else about the assembly is in Properties\AssemblyInfo.cs. -->
+        <AssemblyVersion>$(AppVersion).0</AssemblyVersion>
+        <FileVersion>$(AppVersion).0</FileVersion>
+        <Company>$(AppAuthor)</Company>
+        <GenerateAssemblyTitleAttribute>false</GenerateAssemblyTitleAttribute>
+        <GenerateAssemblyDescriptionAttribute>false</GenerateAssemblyDescriptionAttribute>
+        <GenerateAssemblyConfigurationAttribute>false</GenerateAssemblyConfigurationAttribute>
+        <GenerateAssemblyProductAttribute>false</GenerateAssemblyProductAttribute>
+        <GenerateAssemblyCopyrightAttribute>false</GenerateAssemblyCopyrightAttribute>
+        <GenerateAssemblyInformationalVersionAttribute>false</GenerateAssemblyInformationalVersionAttribute>
 
         <!--
             One configuration per Navisworks release, like the BIM Tools Revit add-in:

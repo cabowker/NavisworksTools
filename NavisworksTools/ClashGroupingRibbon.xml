@@ -56,6 +56,23 @@
                                       Image="Resources/ExportClashesButton.png"
                                       ShowText="True"
                                       Orientation="Vertical"/>
+
+                <!-- Only one of these two shows; see CanExecuteCommand in RibbonPlugin.cs. -->
+                <local:NWRibbonButton x:Uid="Button_CheckForUpdates"
+                                      Id="CMD_CheckForUpdates"
+                                      Size="Large"
+                                      LargeImage="Resources/UpdateButton.png"
+                                      Image="Resources/UpdateButton.png"
+                                      ShowText="True"
+                                      Orientation="Vertical"/>
+
+                <local:NWRibbonButton x:Uid="Button_UpdateAvailable"
+                                      Id="CMD_UpdateAvailable"
+                                      Size="Large"
+                                      LargeImage="Resources/UpdateAvailableButton.png"
+                                      Image="Resources/UpdateAvailableButton.png"
+                                      ShowText="True"
+                                      Orientation="Vertical"/>
             </RibbonPanelSource>
         </RibbonPanel>
     </RibbonTab>
