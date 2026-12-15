@@ -1,0 +1,57 @@
+<Window x:Class="NavisworksClashGrouping.Ui.ProgressWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Width="460" Height="420" MinWidth="360" MinHeight="260"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        FontFamily="Segoe UI" FontSize="12.5" Foreground="#FF1F1F1F" Background="White">
+    <DockPanel Margin="16">
+        <StackPanel DockPanel.Dock="Top">
+            <TextBlock x:Name="StepText" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+            <ProgressBar x:Name="Bar" Height="8" Maximum="1" Margin="0,10,0,6"
+                         Foreground="#FF0696D7" Background="#FFF0F0F0" BorderThickness="0"/>
+            <DockPanel>
+                <TextBlock x:Name="PercentText" DockPanel.Dock="Right" Foreground="#FF6B6B6B"/>
+                <TextBlock x:Name="CountText" Foreground="#FF6B6B6B"/>
+            </DockPanel>
+        </StackPanel>
+
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+            <Button x:Name="CancelButton" DockPanel.Dock="Right" Content="Cancel" Padding="16,6" IsCancel="True"/>
+            <TextBlock Text="Navisworks is paused until this finishes." Foreground="#FF6B6B6B" VerticalAlignment="Center"/>
+        </DockPanel>
+
+        <ListBox x:Name="RowList" Margin="0,12,0,0" BorderBrush="#FFDADADA" Focusable="False"
+                 HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+            <ListBox.ItemContainerStyle>
+                <Style TargetType="ListBoxItem">
+                    <Setter Property="Focusable" Value="False"/>
+                    <Setter Property="IsHitTestVisible" Value="False"/>
+                    <Setter Property="Padding" Value="6,3"/>
+                </Style>
+            </ListBox.ItemContainerStyle>
+            <ListBox.ItemTemplate>
+                <DataTemplate>
+                    <DockPanel x:Name="Row">
+                        <TextBlock x:Name="Mark" Width="20" Text=""/>
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding Detail}" Margin="12,0,0,0" Foreground="#FF6B6B6B"/>
+                        <TextBlock x:Name="NameText" Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
+                    </DockPanel>
+                    <DataTemplate.Triggers>
+                        <DataTrigger Binding="{Binding State}" Value="Waiting">
+                            <Setter TargetName="Row" Property="Opacity" Value="0.55"/>
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding State}" Value="Working">
+                            <Setter TargetName="Mark" Property="Text" Value="&#x25B8;"/>
+                            <Setter TargetName="Mark" Property="Foreground" Value="#FF0696D7"/>
+                            <Setter TargetName="NameText" Property="FontWeight" Value="SemiBold"/>
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding State}" Value="Done">
+                            <Setter TargetName="Mark" Property="Text" Value="&#x2713;"/>
+                            <Setter TargetName="Mark" Property="Foreground" Value="#FF2E8B57"/>
+                        </DataTrigger>
+                    </DataTemplate.Triggers>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+    </DockPanel>
+</Window>

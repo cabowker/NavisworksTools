@@ -124,7 +124,7 @@
                 </DataTrigger>
                 <DataTrigger Binding="{Binding IsEnabled}" Value="False">
                     <Setter TargetName="Row" Property="Opacity" Value="0.5"/>
-                    <Setter TargetName="Row" Property="ToolTip" Value="This viewpoint doesn't match a clash, so there are no elements to export."/>
+                    <Setter TargetName="Row" Property="ToolTip" Value="This viewpoint's name doesn't match a clash or group, so there are no elements to export."/>
                 </DataTrigger>
             </HierarchicalDataTemplate.Triggers>
         </HierarchicalDataTemplate>

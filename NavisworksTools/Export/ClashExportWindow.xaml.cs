@@ -8,7 +8,7 @@ namespace NavisworksClashGrouping.Export;
 
 /// <summary>
 /// "Export Clashes" window: pick clashes from Clash Detective (default tab) or from saved
-/// viewpoints that match a clash, filter by status and assignee, and write the XML.
+/// viewpoints that match a clash or group, filter by status and assignee, and write the XML.
 /// One instance at a time; it stays open so several exports can be made in a row.
 /// </summary>
 public partial class ClashExportWindow : Window
@@ -21,6 +21,7 @@ public partial class ClashExportWindow : Window
         InitializeComponent();
         System.Windows.Forms.Integration.ElementHost.EnableModelessKeyboardInterop(this);
         vm.AskSavePath = AskSavePath;
+        vm.Owner = this;
         DataContext = vm;
     }
 
@@ -39,7 +40,10 @@ public partial class ClashExportWindow : Window
             return;
         }
 
-        var w = new ClashExportWindow(new ClashExportViewModel(doc));
+        var vm = new ClashExportViewModel(doc);
+        if (!vm.Load()) return; // cancelled
+
+        var w = new ClashExportWindow(vm);
         try { new WindowInteropHelper(w).Owner = Autodesk.Navisworks.Api.Application.Gui.MainWindow.Handle; }
         catch { /* runs unowned */ }
         w.Closed += (_, _) => _open = null;

@@ -43,6 +43,9 @@ public sealed class ClashExportViewModel : ObservableBase
     /// <summary>Set by the window: asks where to save. Returns the path, or null.</summary>
     public Func<string, string> AskSavePath { get; set; }
 
+    /// <summary>The window that progress appears over. Null until it is open.</summary>
+    public System.Windows.Window Owner { get; set; }
+
     public ICommand CheckAllCommand { get; }
     public ICommand CheckNoneCommand { get; }
     public ICommand ExpandAllCommand { get; }
@@ -58,10 +61,9 @@ public sealed class ClashExportViewModel : ObservableBase
         CheckNoneCommand = new RelayCommand(() => SetAll(false));
         ExpandAllCommand = new RelayCommand(() => Expand(true));
         CollapseAllCommand = new RelayCommand(() => Expand(false));
-        RefreshCommand = new RelayCommand(Load);
+        RefreshCommand = new RelayCommand(() => Load());
         ExportCommand = new RelayCommand(Export, () => TickedCount > 0);
         ShowInFolderCommand = new RelayCommand(ShowInFolder, () => File.Exists(LastExportPath ?? string.Empty));
-        Load();
     }
 
     // ── Tabs and filters ─────────────────────────────────────────────────
@@ -119,19 +121,34 @@ public sealed class ClashExportViewModel : ObservableBase
 
     // ── Loading ──────────────────────────────────────────────────────────
 
-    private void Load()
+    /// <summary>Reads the clashes, showing progress. False when the user cancelled; the list is then unchanged.</summary>
+    public bool Load()
     {
         try
         {
+            var records = new List<ClashRecord>();
+            var clashRoots = new List<ExportNode>();
+            var progress = new JobProgress();
+            var clock = Stopwatch.StartNew();
+            if (!Ui.ProgressWindow.Run(Owner, "Export Clashes", progress,
+                    ClashExportReader.ReadClashTree(_doc, clashRoots, records, progress)))
+            {
+                Logger.Info($"Export Clashes: reading cancelled after {records.Count} clashes, {clock.ElapsedMilliseconds} ms.");
+                SetMessage("Refresh cancelled. The list hasn't changed.", true);
+                return false;
+            }
+            Logger.Info($"Export Clashes: read {records.Count} clashes in {progress.Rows.Count} tests, {clock.ElapsedMilliseconds} ms.");
+
             using (new WaitCursor())
             {
                 foreach (var n in ClashRoots.Concat(ViewpointRoots).SelectMany(r => r.SelfAndDescendants()))
                     n.PropertyChanged -= OnNodeChanged;
                 _records.Clear();
+                _records.AddRange(records);
                 ClashRoots.Clear();
                 ViewpointRoots.Clear();
 
-                foreach (var n in ClashExportReader.ReadClashTree(_doc, _records)) ClashRoots.Add(n);
+                foreach (var n in clashRoots) ClashRoots.Add(n);
                 foreach (var n in ClashExportReader.ReadViewpointTree(_doc, _records)) ViewpointRoots.Add(n);
                 foreach (var n in ClashRoots.Concat(ViewpointRoots).SelectMany(r => r.SelfAndDescendants()))
                     n.PropertyChanged += OnNodeChanged;
@@ -162,7 +179,7 @@ public sealed class ClashExportViewModel : ObservableBase
                     .Count(n => n.Kind == ExportNodeKind.Viewpoint);
                 ViewpointNote = vps == 0
                     ? "No saved viewpoints in this file."
-                    : $"{matched} of {vps} viewpoints match a clash. Only those can be exported: a saved viewpoint does not record which elements it shows.";
+                    : $"{matched} of {vps} viewpoints match a clash or group by name. Only those can be exported: a saved viewpoint does not record which elements it shows.";
 
                 ApplyFilter();
                 if (_records.Count == 0)
@@ -170,12 +187,14 @@ public sealed class ClashExportViewModel : ObservableBase
                 else
                     ClearMessage();
             }
+            Logger.Info($"Export Clashes: list ready after {clock.ElapsedMilliseconds} ms.");
         }
         catch (Exception ex)
         {
             Logger.Error("Loading clashes for export failed.", ex);
             SetMessage($"Couldn't read the clashes: {ex.Message}", true);
         }
+        return true;
     }
 
     private string _viewpointNote;
@@ -247,10 +266,19 @@ public sealed class ClashExportViewModel : ObservableBase
 
         try
         {
-            int elements;
-            using (new WaitCursor()) elements = ClashXmlWriter.Write(_doc, ticked, path);
+            var elements = new HashSet<string>();
+            var progress = new JobProgress();
+            var clock = Stopwatch.StartNew();
+            if (!Ui.ProgressWindow.Run(Owner, "Export Clashes", progress,
+                    ClashXmlWriter.Write(_doc, ticked, path, elements, progress)))
+            {
+                Logger.Info($"Export Clashes: export cancelled after {clock.ElapsedMilliseconds} ms.");
+                SetMessage("Export cancelled. No file was written.", true);
+                return;
+            }
+            Logger.Info($"Export Clashes: wrote {ticked.Count} clashes, {clock.ElapsedMilliseconds} ms.");
             LastExportPath = path;
-            SetMessage($"Exported {ticked.Count} clash(es) and {elements} element(s) to {Path.GetFileName(path)}.", false);
+            SetMessage($"Exported {ticked.Count} clash(es) and {elements.Count} element(s) to {Path.GetFileName(path)}.", false);
             CommandManager.InvalidateRequerySuggested();
         }
         catch (Exception ex)

@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -33,57 +34,94 @@ public static class ClashXmlWriter
     public const string FormatName = "ValorVDC.ClashExport";
     public const int FormatVersion = 1;
 
-    /// <summary>Writes the file and returns how many distinct elements it holds.</summary>
-    public static int Write(Document doc, IEnumerable<ClashRecord> clashes, string path)
+    /// <summary>
+    /// Writes the file, yielding after each clash so a progress window can redraw.
+    /// <paramref name="elements"/> collects the distinct elements written. Stopping early leaves
+    /// no new file behind, and an existing one untouched.
+    /// </summary>
+    public static IEnumerable Write(Document doc, IEnumerable<ClashRecord> clashes, string path,
+        HashSet<string> elements, JobProgress progress)
     {
         var list = clashes.GroupBy(c => c.ClashGuid).Select(g => g.First()).ToList();
         var ctx = new GroupingContext(doc);
-        var elements = new HashSet<string>();
+        var tests = list.GroupBy(c => c.TestGuid).Select(g => g.ToList()).ToList();
+        var rows = tests.Select(t => new ProgressRow(t[0].TestName, t.Count)).ToList();
+        foreach (var row in rows) progress.AddRow(row);
 
         var settings = new XmlWriterSettings { Indent = true, Encoding = new UTF8Encoding(false) };
         string tmp = path + ".tmp";
-        using (var w = XmlWriter.Create(tmp, settings))
+        try
         {
-            w.WriteStartDocument();
-            w.WriteStartElement("ClashExport");
-            w.WriteAttributeString("format", FormatName);
-            w.WriteAttributeString("version", FormatVersion.ToString(CultureInfo.InvariantCulture));
-            w.WriteAttributeString("exported", DateTime.Now.ToString("s", CultureInfo.InvariantCulture));
-            Attr(w, "units", SafeGet(() => doc.Units.ToString()));
-            Attr(w, "document", SafeGet(() => doc.FileName));
-            Attr(w, "generator", "NavisworksTools " + Assembly.GetExecutingAssembly().GetName().Version);
-            Attr(w, "navisworks", BuiltFor);
-            w.WriteAttributeString("clashCount", list.Count.ToString(CultureInfo.InvariantCulture));
-
-            foreach (var test in list.GroupBy(c => c.TestGuid))
+            using (var w = XmlWriter.Create(tmp, settings))
             {
-                var first = test.First();
-                w.WriteStartElement("Test");
-                Attr(w, "name", first.TestName);
-                Attr(w, "guid", first.TestGuid.ToString());
+                w.WriteStartDocument();
+                w.WriteStartElement("ClashExport");
+                w.WriteAttributeString("format", FormatName);
+                w.WriteAttributeString("version", FormatVersion.ToString(CultureInfo.InvariantCulture));
+                w.WriteAttributeString("exported", DateTime.Now.ToString("s", CultureInfo.InvariantCulture));
+                Attr(w, "units", SafeGet(() => doc.Units.ToString()));
+                Attr(w, "document", SafeGet(() => doc.FileName));
+                Attr(w, "generator", "NavisworksTools " + Assembly.GetExecutingAssembly().GetName().Version);
+                Attr(w, "navisworks", BuiltFor);
+                w.WriteAttributeString("clashCount", list.Count.ToString(CultureInfo.InvariantCulture));
 
-                // Grouped clashes first (in group order), then the loose ones.
-                foreach (var group in test.Where(c => c.GroupName != null).GroupBy(c => c.GroupGuid))
+                int written = 0;
+                for (int i = 0; i < tests.Count; i++)
                 {
-                    w.WriteStartElement("Group");
-                    Attr(w, "name", group.First().GroupName);
-                    Attr(w, "guid", group.Key.ToString());
-                    foreach (var c in group) WriteClash(w, ctx, c, elements);
+                    var test = tests[i];
+                    progress.Step = $"Exporting clash test {i + 1} of {tests.Count}";
+                    progress.Start(rows[i]);
+                    yield return null;
+
+                    w.WriteStartElement("Test");
+                    Attr(w, "name", test[0].TestName);
+                    Attr(w, "guid", test[0].TestGuid.ToString());
+
+                    // Grouped clashes first (in group order), then the loose ones.
+                    foreach (var group in test.Where(c => c.GroupName != null).GroupBy(c => c.GroupGuid))
+                    {
+                        w.WriteStartElement("Group");
+                        Attr(w, "name", group.First().GroupName);
+                        Attr(w, "guid", group.Key.ToString());
+                        foreach (var c in group)
+                        {
+                            WriteClash(w, ctx, c, elements);
+                            progress.Advance();
+                            progress.Count = $"{++written:N0} of {list.Count:N0} clashes written";
+                            yield return null;
+                        }
+                        w.WriteEndElement();
+                    }
+                    foreach (var c in test.Where(c => c.GroupName == null))
+                    {
+                        WriteClash(w, ctx, c, elements);
+                        progress.Advance();
+                        progress.Count = $"{++written:N0} of {list.Count:N0} clashes written";
+                        yield return null;
+                    }
+
                     w.WriteEndElement();
+                    progress.Finish(rows[i], ClashExportReader.Clashes(test.Count));
                 }
-                foreach (var c in test.Where(c => c.GroupName == null)) WriteClash(w, ctx, c, elements);
 
                 w.WriteEndElement();
+                w.WriteEndDocument();
             }
 
-            w.WriteEndElement();
-            w.WriteEndDocument();
+            // Only replace an existing file once the new one is complete.
+            if (File.Exists(path)) File.Delete(path);
+            File.Move(tmp, path);
         }
+        finally
+        {
+            DeleteQuietly(tmp); // still there only when the export was cancelled or failed
+        }
+    }
 
-        // Only replace an existing file once the new one is complete.
-        if (File.Exists(path)) File.Delete(path);
-        File.Move(tmp, path);
-        return elements.Count;
+    private static void DeleteQuietly(string path)
+    {
+        try { if (File.Exists(path)) File.Delete(path); }
+        catch (Exception ex) { Logger.Error($"Could not delete {path}.", ex); }
     }
 
     private static void WriteClash(XmlWriter w, GroupingContext ctx, ClashRecord c, HashSet<string> elements)

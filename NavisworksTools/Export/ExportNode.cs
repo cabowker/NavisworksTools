@@ -9,7 +9,8 @@ public enum ExportNodeKind { Test, Group, Clash, Folder, Viewpoint }
 
 /// <summary>
 /// A row in the exporter's tree: a test, group or folder (with children), or a clash or
-/// viewpoint (with a <see cref="ClashRecord"/>). Ticking a row ticks the visible rows
+/// viewpoint (with a <see cref="ClashRecord"/>). A viewpoint of a clash group has the
+/// group's clashes as children instead. Ticking a row ticks the visible rows
 /// under it; a parent shows a partial tick when only some of its rows are ticked.
 /// </summary>
 public sealed class ExportNode : ObservableBase
@@ -20,7 +21,7 @@ public sealed class ExportNode : ObservableBase
     public ExportNode Parent { get; private set; }
     public ObservableCollection<ExportNode> Children { get; } = new();
 
-    /// <summary>False for a viewpoint that matches no clash: shown greyed out, never exported.</summary>
+    /// <summary>False for a viewpoint that matches no clash or group: shown greyed out, never exported.</summary>
     public bool IsEnabled { get; }
 
     /// <summary>Why a disabled row cannot be exported.</summary>
@@ -35,7 +36,8 @@ public sealed class ExportNode : ObservableBase
         Note = note;
     }
 
-    public bool IsLeaf => Kind is ExportNodeKind.Clash or ExportNodeKind.Viewpoint;
+    /// <summary>A clash, or a viewpoint that isn't of a group.</summary>
+    public bool IsLeaf => Kind == ExportNodeKind.Clash || (Kind == ExportNodeKind.Viewpoint && Children.Count == 0);
 
     public ExportNode Add(ExportNode child)
     {
