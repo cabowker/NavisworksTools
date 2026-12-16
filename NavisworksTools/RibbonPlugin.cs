@@ -43,12 +43,12 @@ namespace NavisworksClashGrouping
         Icon = "Resources\\UpdateButton.png",
         LargeIcon = "Resources\\UpdateButton.png",
         DisplayName = "Check for\nUpdates",
-        ToolTip = "See whether a newer version of BIM Tools is out")]
+        ToolTip = "See whether a newer version of BIM Tools is out. You have version " + AppInfo.Version + ".")]
     [Command("CMD_UpdateAvailable",
         Icon = "Resources\\UpdateAvailableButton.png",
         LargeIcon = "Resources\\UpdateAvailableButton.png",
         DisplayName = "Update\nAvailable",
-        ToolTip = "A newer version of BIM Tools is out. Click to see what's new and download it.")]
+        ToolTip = "A newer version of BIM Tools is out. You have version " + AppInfo.Version + ". Click to see what's new and download it.")]
     public class ClashGroupingRibbonPlugin : CommandHandlerPlugin
     {
         /// <summary>Runs when Navisworks loads the plugin: proves the DLL loaded even if the tab doesn't show.</summary>

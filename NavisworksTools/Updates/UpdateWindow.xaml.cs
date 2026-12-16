@@ -35,7 +35,7 @@ public partial class UpdateWindow : Window
         {
             Logger.Error("Update check failed.", ex);
             Mouse.OverrideCursor = old;
-            if (MessageBox.Show($"Couldn't check for updates:\n{ex.Message}\n\nOpen the downloads page instead?", Caption,
+            if (MessageBox.Show($"Couldn't check for updates:\n{ex.Message}\n\nYou have version {UpdateChecker.Show(UpdateChecker.CurrentVersion())}. Open the downloads page instead?", Caption,
                     MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes)
                 Open(UpdateChecker.ReleasesUrl);
             return;

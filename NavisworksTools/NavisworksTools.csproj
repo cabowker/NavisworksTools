@@ -83,6 +83,21 @@
         <Reference Include="Autodesk.Navisworks.Interop.ComApi" HintPath="$(NavisApiDir)Autodesk.Navisworks.Interop.ComApi.dll" Private="false"/>
     </ItemGroup>
 
+    <!-- AppVersion as a constant, AppInfo.Version: the ribbon's tooltips can only use constants. -->
+    <Target Name="GenerateAppInfo" BeforeTargets="MarkupCompilePass1;CoreCompile">
+        <PropertyGroup>
+            <AppInfoFile>$(IntermediateOutputPath)AppInfo.g.cs</AppInfoFile>
+        </PropertyGroup>
+        <WriteLinesToFile File="$(AppInfoFile)" Overwrite="true" WriteOnlyWhenDifferent="true"
+                          Lines="namespace NavisworksClashGrouping { internal static class AppInfo { public const string Version = &quot;$(AppVersion)&quot;%3B } }"/>
+        <ItemGroup>
+            <!-- Remove first: WPF's temporary project already has the file. -->
+            <Compile Remove="$(AppInfoFile)"/>
+            <Compile Include="$(AppInfoFile)"/>
+            <FileWrites Include="$(AppInfoFile)"/>
+        </ItemGroup>
+    </Target>
+
     <!-- A clear message instead of hundreds of "Autodesk could not be found" errors. -->
     <Target Name="CheckNavisworksApi" BeforeTargets="ResolveAssemblyReferences">
         <Error Condition="!Exists('$(NavisApiDir)Autodesk.Navisworks.Api.dll')"
