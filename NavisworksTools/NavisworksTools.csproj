@@ -104,6 +104,12 @@
                Text="The Navisworks $(NavisYear) API package isn't in '$(NavisApiDir)'. Restore NuGet packages (right-click the solution in Rider), then build again."/>
     </Target>
 
+    <!-- Title-bar icon for every window. Without it they show the Navisworks logo, which the
+         Autodesk App Store doesn't allow. -->
+    <ItemGroup>
+        <Resource Include="Resources\Logo-32x32.ico"/>
+    </ItemGroup>
+
     <ItemGroup>
         <Reference Include="WindowsFormsIntegration" />
         <Reference Include="System.Runtime.Serialization" />
@@ -142,7 +148,34 @@
             <OldBundleDir>$(AppData)\Autodesk\ApplicationPlugins\$(AssemblyName).bundle</OldBundleDir>
         </PropertyGroup>
 
-        <Copy SourceFiles="$(OutputPath)$(AssemblyName).dll" DestinationFolder="$(YearDir)" SkipUnchangedFiles="true" ContinueOnError="$(BundleContinueOnError)"/>
+        <!--
+            Dev machine: a running Navisworks keeps the deployed DLL locked, so it can't be
+            overwritten. Windows still lets a loaded DLL be renamed, so move it aside (*.old) and
+            copy the new one in; the next Navisworks start loads the new one. Leftover *.old files
+            are removed once nothing holds them. Navisworks only loads the DLL named in
+            PackageContents.xml, so they are never loaded.
+        -->
+        <ItemGroup Condition="'$(DevBundle)' == 'true'">
+            <LockedOldDll Include="$(YearDir)\$(AssemblyName).dll.*.old"/>
+        </ItemGroup>
+        <Delete Files="@(LockedOldDll)" ContinueOnError="true" Condition="'$(DevBundle)' == 'true'"/>
+
+        <Copy SourceFiles="$(OutputPath)$(AssemblyName).dll" DestinationFolder="$(YearDir)" SkipUnchangedFiles="true" ContinueOnError="true" Retries="0" Condition="'$(DevBundle)' == 'true'"/>
+        <PropertyGroup Condition="'$(DevBundle)' == 'true'">
+            <DllDeployed Condition="$([System.IO.File]::GetLastWriteTime('$(YearDir)\$(AssemblyName).dll').Ticks) == $([System.IO.File]::GetLastWriteTime('$(OutputPath)$(AssemblyName).dll').Ticks)">true</DllDeployed>
+        </PropertyGroup>
+        <Move SourceFiles="$(YearDir)\$(AssemblyName).dll" DestinationFiles="$(YearDir)\$(AssemblyName).dll.$([System.DateTime]::Now.Ticks).old"
+              ContinueOnError="true" Condition="'$(DevBundle)' == 'true' and '$(DllDeployed)' != 'true'"/>
+        <Copy SourceFiles="$(OutputPath)$(AssemblyName).dll" DestinationFolder="$(YearDir)" SkipUnchangedFiles="true" ContinueOnError="true"
+              Condition="'$(DevBundle)' == 'true' and '$(DllDeployed)' != 'true'"/>
+        <Message Importance="high" Text="Navisworks had the old $(AssemblyName).dll open; moved it aside. Restart Navisworks to load the new build."
+                 Condition="'$(DevBundle)' == 'true' and '$(DllDeployed)' != 'true'"/>
+        <!-- If even that failed, stop: Navisworks would otherwise run the old DLL without anyone noticing. -->
+        <Error Condition="'$(DevBundle)' == 'true' and $([System.IO.File]::GetLastWriteTime('$(YearDir)\$(AssemblyName).dll').Ticks) != $([System.IO.File]::GetLastWriteTime('$(OutputPath)$(AssemblyName).dll').Ticks)"
+               Text="The new $(AssemblyName).dll couldn't be copied into $(YearDir); something has the old one open. Close Navisworks (check Task Manager for Roamer.exe), then build again."/>
+
+        <!-- Release packages (Installer\Package.proj): a plain copy that fails the build if it fails. -->
+        <Copy SourceFiles="$(OutputPath)$(AssemblyName).dll" DestinationFolder="$(YearDir)" SkipUnchangedFiles="true" ContinueOnError="$(BundleContinueOnError)" Condition="'$(DevBundle)' != 'true'"/>
         <Copy SourceFiles="$(OutputPath)$(AssemblyName).pdb" DestinationFolder="$(YearDir)" SkipUnchangedFiles="true" ContinueOnError="$(BundleContinueOnError)"
               Condition="'$(IncludePdb)' == 'true' and Exists('$(OutputPath)$(AssemblyName).pdb')"/>
         <!-- The ribbon layout is looked up in en-US next to the DLL; icons relative to it and to the DLL. -->

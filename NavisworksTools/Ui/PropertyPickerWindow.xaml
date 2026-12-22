@@ -1,6 +1,7 @@
 <Window x:Class="NavisworksClashGrouping.PropertyPickerWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Icon="pack://application:,,,/NavisworksTools;component/Resources/Logo-32x32.ico"
         Title="Choose a property"
         Width="460" Height="520" MinWidth="360" MinHeight="320"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False"

@@ -1,6 +1,7 @@
 <Window x:Class="NavisworksClashGrouping.Updates.UpdateWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Icon="pack://application:,,,/NavisworksTools;component/Resources/Logo-32x32.ico"
         Title="BIM Tools Update" Width="520" Height="480" MinWidth="420" MinHeight="360"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
         FontFamily="Segoe UI" FontSize="12.5" Foreground="#FF1F1F1F" Background="White">
