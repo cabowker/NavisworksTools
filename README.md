@@ -37,6 +37,8 @@ If something goes wrong, look in `%LocalAppData%\NavisworksTools\debug.log`.
 
 ## Publish a release
 
+For step-by-step instructions, including the one-time setup, see [How To Build and Sign the MSI](Installer/How%20To%20Build%20and%20Sign%20the%20MSI.txt).
+
 1. Raise `AppVersion` in `Directory.Build.props`, then commit and push.
 2. Run `az login`, then `Installer\build-installer.cmd`. For an unsigned build, skip the login and add `-p:Sign=false`.
 3. [Create a release](https://github.com/cabowker/NavisworksTools/releases/new) with the tag `v` plus the version, for example `v1.0.2`. The update check reads this number.

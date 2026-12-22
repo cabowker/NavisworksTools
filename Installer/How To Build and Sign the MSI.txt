@@ -1,0 +1,107 @@
+HOW TO BUILD AND SIGN THE MSI
+BIM Tools for Navisworks
+
+
+One command does all of it: build-installer.cmd builds the plugin for Navisworks
+2024-2027, signs the four DLLs, makes the App Store zip, builds the MSI and signs it.
+You don't build or sign anything by hand.
+
+
+BEFORE THE FIRST TIME (once per PC)
+
+  - .NET 8 SDK or newer
+  - Windows SDK, with "Signing Tools for Desktop Apps" ticked (this is signtool.exe)
+  - Azure CLI (this is the "az" command)
+  - Installer\signing.json, which holds the Azure signing account:
+
+      {
+        "Endpoint": "https://<region>.codesigning.azure.net/",
+        "CodeSigningAccountName": "<account>",
+        "CertificateProfileName": "<certificate profile>"
+      }
+
+    Git ignores this file. Keep it out of the repository, and copy it over yourself
+    when you move to a new PC.
+
+  WiX (the MSI builder) and the Azure signing client download by themselves.
+
+
+STEP 1 - Set the version number
+
+  Open Directory.Build.props in the main folder and raise AppVersion, for example
+  1.0.4 to 1.0.5. That is the only place to change it. Use a new number for every
+  release: the update check compares it, and it lets the new MSI replace the old one.
+
+  Commit the change.
+
+
+STEP 2 - Sign in to Azure
+
+  Open Command Prompt in the NavisworksTools folder and run:
+
+      az login
+
+  If it uses the wrong account, run "az account clear" and then "az login" again.
+
+
+STEP 3 - Build and sign
+
+      Installer\build-installer.cmd
+
+  Double-clicking the file works too. When it finishes, the dist folder opens with:
+
+      ValorVDC.NavisworksTools_<version>.msi    the installer to hand out
+      ValorVDC.NavisworksTools_<version>.zip    the file for the Autodesk App Store
+
+  If signing fails, the build stops with an error.
+
+  For a quick test build without signing (don't hand this one out):
+
+      Installer\build-installer.cmd -p:Sign=false
+
+
+STEP 4 - Check the signatures
+
+  The MSI:   right-click it > Properties > Digital Signatures. It should list ValorVDC.
+  The DLLs:  do the same for NavisworksTools.dll in each year's folder (2024 to 2027) in
+             dist\stage\ValorVDC.NavisworksTools.bundle\Contents
+
+
+STEP 5 - Test the MSI
+
+  Close Navisworks, run the MSI, then start Navisworks and open the BIM Tools tab.
+  The tooltip on Check for Updates should show the new version.
+
+  On a PC where you also build from Rider, first delete this folder, or Navisworks
+  loads the plugin twice:
+
+      %AppData%\Autodesk\ApplicationPlugins\ValorVDC.NavisworksTools.bundle
+
+  The next build in Rider puts it back, so uninstall the MSI before you go back to
+  developing.
+
+
+STEP 6 - Publish
+
+  1. Push the commits to GitHub.
+  2. Create a release at https://github.com/cabowker/NavisworksTools/releases/new
+     Tag: v plus the version, for example v1.0.4
+  3. Write what's new in the description. Users see it in the update window.
+  4. Attach the MSI, tick "Set as the latest release", and publish.
+
+
+IF SOMETHING GOES WRONG
+
+  "signtool.exe not found"
+      Install the Windows SDK (see the top of this page).
+
+  "Signing settings not found"
+      Installer\signing.json is missing (see the top of this page).
+
+  "Signing failed"
+      Usually the Azure sign-in has expired. Run "az login" and build again.
+      A 403 error means that the account isn't allowed to sign: check that you signed
+      in with the right one, and that signing.json has the right names.
+
+  A file in dist can't be deleted or is in use
+      Close the MSI if it is running, and any window that has the zip open.
