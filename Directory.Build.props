@@ -11,12 +11,12 @@
         company prefix. The DLL keeps its own name.
     -->
     <PropertyGroup>
-        <AppVersion>1.0.4</AppVersion>
+        <AppVersion>1.0.5</AppVersion>
         <AppName>NavisworksTools</AppName>
         <AppTitle>BIM Tools for Navisworks</AppTitle>
         <AppAuthor>ValorVDC</AppAuthor>
         <AppDescription>Clash grouping, clash test matrix, run-and-group, and clash export for Navisworks Manage</AppDescription>
-        <!-- Optional: a public help page, shown by Navisworks/App Manager when set. -->
+        <!-- Optional: a public web page about the app. The F1 help ships in the bundle and doesn't need it. -->
         <AppHelpUrl></AppHelpUrl>
         <BundleName>ValorVDC.NavisworksTools</BundleName>
         <AppProductCode>{34E348A0-D00B-4462-83EF-5DFE97DC38B1}</AppProductCode>

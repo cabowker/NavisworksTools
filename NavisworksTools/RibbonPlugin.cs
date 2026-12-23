@@ -69,6 +69,15 @@ namespace NavisworksClashGrouping
             };
         }
 
+        /// <summary>F1 on one of our ribbon buttons.</summary>
+        public override bool TryShowCommandHelp(string commandId)
+        {
+            var topic = HelpPages.ForCommand(commandId);
+            if (topic == null) return base.TryShowCommandHelp(commandId);
+            HelpPages.Show(topic);
+            return true;
+        }
+
         public override int ExecuteCommand(string commandId, params string[] parameters)
         {
             switch (commandId)

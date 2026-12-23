@@ -12,6 +12,7 @@ public partial class RenumberGroupsWindow : Window
     private RenumberGroupsWindow(RenumberGroupsViewModel vm)
     {
         InitializeComponent();
+        HelpPages.OpenOnF1(this, HelpPages.RenumberGroups);
         DataContext = vm;
     }
 

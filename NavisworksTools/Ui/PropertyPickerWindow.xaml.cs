@@ -16,6 +16,7 @@ public partial class PropertyPickerWindow : Window
     private PropertyPickerWindow(List<PropertyChoice> choices)
     {
         InitializeComponent();
+        HelpPages.OpenOnF1(this, HelpPages.GroupClashes);
         _all = choices;
         List.ItemsSource = _all;
         SideBox.ItemsSource = RuleChip.PropertySides;

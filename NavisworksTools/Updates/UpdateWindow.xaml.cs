@@ -15,6 +15,7 @@ public partial class UpdateWindow : Window
     private UpdateWindow(UpdateInfo info)
     {
         InitializeComponent();
+        HelpPages.OpenOnF1(this, HelpPages.Updates);
         _info = info;
         VersionText.Text = $"Version {UpdateChecker.Show(info.Latest)} is ready to download. You have {UpdateChecker.Show(info.Current)}." +
                            (info.Published is { } date ? $"\nReleased {date:D}." : "");

@@ -15,7 +15,8 @@
     <Target Name="WritePackageContents">
         <PropertyGroup>
             <_Dll>NavisworksTools.dll</_Dll>
-            <_HelpAttr Condition="'$(AppHelpUrl)' != ''"> OnlineDocumentation=&quot;$(AppHelpUrl)&quot; HelpFile=&quot;$(AppHelpUrl)&quot;</_HelpAttr>
+            <_HelpAttr> HelpFile=&quot;./Contents/Help/index.html&quot;</_HelpAttr>
+            <_HelpAttr Condition="'$(AppHelpUrl)' != ''">$(_HelpAttr) OnlineDocumentation=&quot;$(AppHelpUrl)&quot;</_HelpAttr>
             <_UrlAttr Condition="'$(AppHelpUrl)' != ''"> Url=&quot;$(AppHelpUrl)&quot;</_UrlAttr>
         </PropertyGroup>
         <ItemGroup>

@@ -18,12 +18,14 @@ public class ClashGrouperPane : DockPanePlugin
     public const string PluginId = "ClashGrouperPane.ValorVDC";
 
     private ClashGrouperPanelViewModel _vm;
+    private Control _host;
 
     public override Control CreateControlPane()
     {
         _vm = new ClashGrouperPanelViewModel();
         var host = new PaneHost(new ClashGrouperPanel(_vm));
         host.CreateControl();
+        _host = host;
 
         Application.ActiveDocumentChanged += OnActiveDocumentChanged;
         _vm.Attach(Application.ActiveDocument);
@@ -35,6 +37,7 @@ public class ClashGrouperPane : DockPanePlugin
         Application.ActiveDocumentChanged -= OnActiveDocumentChanged;
         _vm?.Dispose();
         _vm = null;
+        _host = null;
         pane?.Dispose();
     }
 
@@ -48,6 +51,21 @@ public class ClashGrouperPane : DockPanePlugin
     {
         base.OnVisibleChanged();
         if (_vm != null) _vm.IsVisible = Visible;
+    }
+
+    /// <summary>F1 while the pane is active.</summary>
+    public override bool TryShowHelp()
+    {
+        HelpPages.Show(HelpPages.GroupClashes);
+        return true;
+    }
+
+    /// <summary>F1 at a point on screen: ours only when it is inside the pane, so Navisworks' own help still works elsewhere.</summary>
+    public override bool TryShowHelpAtScreenPoint(int x, int y)
+    {
+        if (!Visible || _host is not { IsHandleCreated: true, Visible: true }) return false;
+        if (!_host.RectangleToScreen(_host.ClientRectangle).Contains(x, y)) return false;
+        return TryShowHelp();
     }
 
     /// <summary>

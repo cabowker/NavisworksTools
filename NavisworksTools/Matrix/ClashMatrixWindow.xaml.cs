@@ -19,6 +19,7 @@ public partial class ClashMatrixWindow : Window
     private ClashMatrixWindow(ClashMatrixViewModel vm)
     {
         InitializeComponent();
+        HelpPages.OpenOnF1(this, HelpPages.ClashMatrix);
         System.Windows.Forms.Integration.ElementHost.EnableModelessKeyboardInterop(this);
         vm.AskFile = AskFile;
         DataContext = vm;

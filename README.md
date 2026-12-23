@@ -21,6 +21,8 @@ To remove it, use Windows **Settings › Apps**.
 | **Export Clashes** | Export the elements in chosen clashes to XML, with their Revit IDs. |
 | **Check for Updates** | Changes to **Update Available** when a new version is out. Click to see what's new and download it. |
 
+Press **F1** on a button, or in any of the add-in's windows, to open its help. The help pages are in `NavisworksTools/Help` and work offline.
+
 When Navisworks starts, the add-in asks GitHub for the number of the latest release. It sends nothing about you or your models.
 
 ## Build

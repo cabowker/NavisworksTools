@@ -122,6 +122,7 @@
             PackageContents.xml          which DLL each Navisworks version loads
             Contents\2024\NavisworksTools.dll, en-US\ClashGroupingRibbon.xml, icons
             Contents\2027\...
+            Contents\Help\index.html      the F1 help, shared by every year
 
         Navisworks 2027 no longer loads add-ins from %AppData%\...\Navisworks Manage 2027\Plugins;
         2024-2027 all load bundles. One bundle serves every version, and it is the format the
@@ -186,6 +187,13 @@
         </ItemGroup>
         <Copy SourceFiles="@(BundleIcon)" DestinationFolder="$(YearDir)\en-US\Resources" SkipUnchangedFiles="true" ContinueOnError="$(BundleContinueOnError)"/>
         <Copy SourceFiles="@(BundleIcon)" DestinationFolder="$(YearDir)\Resources" SkipUnchangedFiles="true" ContinueOnError="$(BundleContinueOnError)"/>
+
+        <!-- F1 help (HelpPages.cs), with the button icons it shows. -->
+        <ItemGroup>
+            <BundleHelp Include="Help\*.html" Exclude="Help\._*"/>
+        </ItemGroup>
+        <Copy SourceFiles="@(BundleHelp)" DestinationFolder="$(BundleDir)\Contents\Help" SkipUnchangedFiles="true" ContinueOnError="$(BundleContinueOnError)"/>
+        <Copy SourceFiles="@(BundleIcon)" DestinationFolder="$(BundleDir)\Contents\Help\images" SkipUnchangedFiles="true" ContinueOnError="$(BundleContinueOnError)"/>
 
         <CallTarget Targets="WritePackageContents"/>
 

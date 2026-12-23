@@ -28,6 +28,7 @@ public partial class ProgressWindow : Window
     private ProgressWindow(string title, JobProgress progress, SlicedJob job)
     {
         InitializeComponent();
+        HelpPages.OpenOnF1(this, HelpPages.ExportClashes); // only exports show progress so far
         Title = title;
         _progress = progress;
         _job = job;

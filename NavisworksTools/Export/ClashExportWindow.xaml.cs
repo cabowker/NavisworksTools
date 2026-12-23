@@ -19,6 +19,7 @@ public partial class ClashExportWindow : Window
     private ClashExportWindow(ClashExportViewModel vm)
     {
         InitializeComponent();
+        HelpPages.OpenOnF1(this, HelpPages.ExportClashes);
         System.Windows.Forms.Integration.ElementHost.EnableModelessKeyboardInterop(this);
         vm.AskSavePath = AskSavePath;
         vm.Owner = this;

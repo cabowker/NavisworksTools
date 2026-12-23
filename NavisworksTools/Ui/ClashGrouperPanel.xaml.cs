@@ -12,6 +12,7 @@ public partial class ClashGrouperPanel : UserControl
     public ClashGrouperPanel(ClashGrouperPanelViewModel vm)
     {
         InitializeComponent();
+        HelpPages.OpenOnF1(this, HelpPages.GroupClashes);
         _vm = vm;
         DataContext = vm;
         vm.ShowPropertyPicker = choices => PropertyPickerWindow.Pick(choices);

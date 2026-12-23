@@ -25,6 +25,7 @@ namespace NavisworksClashGrouping
         public SelectionPromptWindow(string groupName)
         {
             InitializeComponent();
+            HelpPages.OpenOnF1(this, HelpPages.SelectAndGroup);
 
             // Let the WPF window receive keystrokes while Navisworks owns the message loop.
             System.Windows.Forms.Integration.ElementHost.EnableModelessKeyboardInterop(this);
