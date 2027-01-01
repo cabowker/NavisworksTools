@@ -37,27 +37,41 @@ public sealed class GroupingPlan
     /// <summary>Clashes skipped by the status filter.</summary>
     public int FilteredOut { get; set; }
 
+    /// <summary>
+    /// True when only the test's first clashes were read, for a quick preview. The group names are
+    /// then examples: there can be more groups, and the counts and numbers aren't known. Don't apply it.
+    /// </summary>
+    public bool IsSample { get; set; }
+
     public int Grouped => Groups.Sum(g => g.Count);
 }
 
 public static class GroupPlanner
 {
-    public static GroupingPlan Plan(GroupingContext ctx, ClashTest test, RuleSet set)
+    /// <param name="sample">Stop after this many clashes, for a quick preview; 0 reads them all.</param>
+    public static GroupingPlan Plan(GroupingContext ctx, ClashTest test, RuleSet set, int sample = 0)
     {
         var plan = new GroupingPlan { Test = test, RuleSet = set };
 
         var candidates = set.Mode == RegroupMode.RegroupAll
-            ? AllResults(test)
-            : test.Children.OfType<ClashResult>().ToList();
+            ? EachResult(test)
+            : test.Children.OfType<ClashResult>();
 
         var statuses = new HashSet<string>(set.Statuses ?? new List<string>(), StringComparer.OrdinalIgnoreCase);
         var eligible = new List<ClashInfo>();
         foreach (var r in candidates)
         {
-            if (statuses.Count == 0 || statuses.Contains(r.Status.ToString()))
-                eligible.Add(new ClashInfo(r));
-            else
+            if (statuses.Count != 0 && !statuses.Contains(r.Status.ToString()))
+            {
                 plan.FilteredOut++;
+                continue;
+            }
+            if (sample > 0 && eligible.Count == sample)
+            {
+                plan.IsSample = true;
+                break;
+            }
+            eligible.Add(new ClashInfo(r));
         }
         plan.Considered = eligible.Count;
         if (eligible.Count == 0) return plan;
@@ -68,7 +82,7 @@ public static class GroupPlanner
         Partition(ctx, eligible, rules, 0, new List<string>(), set.Separator ?? " | ", buckets, test.DisplayName);
 
         bool keep = set.Mode == RegroupMode.UngroupedOnly;
-        int min = Math.Max(1, set.MinGroupSize);
+        int min = plan.IsSample ? 1 : Math.Max(1, set.MinGroupSize); // a sample can't tell which groups end up too small
 
         // Existing groups, keyed by name without any leading number when numbering is on.
         var mergeInto = new Dictionary<string, string>(StringComparer.Ordinal); // base name → full existing name
@@ -105,7 +119,7 @@ public static class GroupPlanner
 
         // Single clashes can carry a number too (Renumber Groups). Don't give it to a new group.
         // After "Start over" only the clashes that stay loose count, as the rest start afresh.
-        if (set.NumberGroups)
+        if (set.NumberGroups && !plan.IsSample)
         {
             var moving = new HashSet<Guid>(accepted.SelectMany(a => a.Results)
                 .Concat(set.KeepLeftoversLoose ? Enumerable.Empty<ClashResult>() : leftovers).Select(r => r.Guid));
@@ -121,7 +135,9 @@ public static class GroupPlanner
         void Add(string baseName, List<ClashResult> results, string existing)
         {
             string name = existing
-                          ?? (set.NumberGroups
+                          ?? (set.NumberGroups && plan.IsSample
+                              ? new string('#', Math.Max(1, set.NumberDigits)) + (set.NumberSeparator ?? " - ") + baseName
+                              : set.NumberGroups
                               ? FormatNumber(oldNumber.TryGetValue(baseName, out int reuse) ? reuse : next++, set) + baseName
                               : baseName);
             var g = new PlannedGroup { Name = name, MergesExisting = existing != null };
@@ -231,19 +247,17 @@ public static class GroupPlanner
         return s.Length > 80 ? s.Substring(0, 77) + "…" : s;
     }
 
-    public static List<ClashResult> AllResults(GroupItem container)
+    public static List<ClashResult> AllResults(GroupItem container) => EachResult(container).ToList();
+
+    /// <summary>Every clash, in groups or loose, read only as far as the caller goes.</summary>
+    private static IEnumerable<ClashResult> EachResult(GroupItem container)
     {
-        var list = new List<ClashResult>();
-        void Walk(GroupItem g)
+        foreach (SavedItem child in container.Children)
         {
-            foreach (SavedItem child in g.Children)
-            {
-                if (child is ClashResult r) list.Add(r);
-                else if (child is GroupItem sub) Walk(sub);
-            }
+            if (child is ClashResult r) yield return r;
+            else if (child is GroupItem sub)
+                foreach (var inner in EachResult(sub)) yield return inner;
         }
-        Walk(container);
-        return list;
     }
 
     /// <summary>Orders "Level 2" before "Level 10" and "A-3" before "A-12".</summary>

@@ -395,7 +395,7 @@
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <DockPanel Margin="0,3">
-                                    <TextBlock DockPanel.Dock="Right" Text="{Binding Count}" Foreground="{StaticResource Muted}"
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding CountText}" Foreground="{StaticResource Muted}"
                                                Margin="8,0,0,0" Visibility="{Binding IsMore, Converter={StaticResource NotVis}}"/>
                                     <TextBlock DockPanel.Dock="Right" Text="{Binding Test}" Style="{StaticResource Hint}" MaxWidth="120"
                                                TextTrimming="CharacterEllipsis" Margin="8,0,0,0"
@@ -416,6 +416,13 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
                 </Border>
+
+                <DockPanel Margin="0,4,0,0" Visibility="{Binding IsSample, Converter={StaticResource Vis}}">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource Link}" Content="Preview all clashes" Margin="8,0,0,0"
+                            VerticalAlignment="Top" Command="{Binding PreviewAllCommand}"
+                            ToolTip="Read every clash to see all the groups, with their numbers and counts. Slower on big tests."/>
+                    <TextBlock Style="{StaticResource Hint}" Text="{Binding SampleNote}"/>
+                </DockPanel>
 
                 <!-- ═══ More options ═══ -->
                 <Border BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="4" Padding="10" Margin="0,12,0,0"

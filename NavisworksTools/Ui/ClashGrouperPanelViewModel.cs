@@ -38,6 +38,9 @@ public sealed class PreviewLine
 {
     public string Name { get; set; }
     public int Count { get; set; }
+
+    /// <summary>Blank when only the test's first clashes were read, as the real count isn't known.</summary>
+    public string CountText { get; set; }
     public string Test { get; set; }
     public bool IsMore { get; set; }
 }
@@ -53,6 +56,9 @@ public sealed class StatusToggle : ObservableBase
 public sealed class ClashGrouperPanelViewModel : ObservableBase, IDisposable
 {
     private const int PreviewRows = 10;
+
+    /// <summary>Clashes read per test for the preview. Grouping always reads them all.</summary>
+    private const int PreviewClashes = 20;
 
     private readonly Dispatcher _ui = Dispatcher.CurrentDispatcher;
     private readonly DispatcherTimer _previewTimer;
@@ -137,6 +143,7 @@ public sealed class ClashGrouperPanelViewModel : ObservableBase, IDisposable
         DeletePresetCommand = new RelayCommand<QuickPick>(OnDeletePreset);
         ToggleMoreCommand = new RelayCommand(() => ShowMore = !ShowMore);
         RunTestCommand = new RelayCommand<ClashTestItem>(OnRunTest, _ => !_busy);
+        PreviewAllCommand = new RelayCommand(() => { _previewAll = true; SchedulePreview(); }, () => !_busy);
 
         ApplyPick(QuickPicks[0]);
     }
@@ -651,6 +658,15 @@ public sealed class ClashGrouperPanelViewModel : ObservableBase, IDisposable
     private bool _isPreviewing;
     public bool IsPreviewing { get => _isPreviewing; private set => Set(ref _isPreviewing, value); }
 
+    /// <summary>Set by "Preview all clashes"; lasts for one preview.</summary>
+    private bool _previewAll;
+
+    private bool _isSample;
+    /// <summary>The preview read only the first clashes of a test.</summary>
+    public bool IsSample { get => _isSample; private set => Set(ref _isSample, value); }
+
+    public string SampleNote => $"Examples from the first {PreviewClashes} clashes of each test. Grouping includes them all.";
+
     public bool ShowTestColumn => SelectedTests.Count() > 1;
 
     private string _message = string.Empty;
@@ -683,7 +699,10 @@ public sealed class ClashGrouperPanelViewModel : ObservableBase, IDisposable
     {
         if (_busy) { _previewPending = true; return; }
 
+        bool all = _previewAll;
+        _previewAll = false;
         Preview.Clear();
+        IsSample = false;
         CanApply = false;
         GroupButtonText = "Group clashes";
         Summary = string.Empty;
@@ -706,26 +725,30 @@ public sealed class ClashGrouperPanelViewModel : ObservableBase, IDisposable
         {
             await _ui.InvokeAsync(() => { }, DispatcherPriority.Background); // let the spinner paint
             var ctx = Context();
-            var plans = LiveSelected().Select(p => GroupPlanner.Plan(ctx, p.Test, set)).ToList();
+            var plans = LiveSelected().Select(p => GroupPlanner.Plan(ctx, p.Test, set, all ? 0 : PreviewClashes)).ToList();
+            bool sample = plans.Any(p => p.IsSample);
 
             var lines = plans.SelectMany(p => p.Groups.Select(g => new PreviewLine
             {
                 Name = g.Name + (g.MergesExisting ? "  (existing)" : ""),
                 Count = g.Count,
+                CountText = p.IsSample ? string.Empty : g.Count.ToString(),
                 Test = p.Test.DisplayName,
             })).OrderByDescending(l => l.Count).ToList();
 
             foreach (var l in lines.Take(PreviewRows)) Preview.Add(l);
             if (lines.Count > PreviewRows)
-                Preview.Add(new PreviewLine { Name = $"+ {lines.Count - PreviewRows} more groups", IsMore = true });
+                Preview.Add(new PreviewLine { Name = sample ? "+ more groups" : $"+ {lines.Count - PreviewRows} more groups", IsMore = true });
 
             int grouped = plans.Sum(p => p.Grouped);
             int groups = plans.Sum(p => p.Groups.Count);
             int loose = plans.Sum(p => p.BelowMinimum);
             int leftover = plans.Sum(p => p.Leftovers);
             CanApply = grouped > 0;
-            GroupButtonText = grouped > 0 ? $"Group {grouped} clashes" : "Group clashes";
-            Summary = grouped > 0
+            IsSample = sample;
+            GroupButtonText = grouped > 0 && !sample ? $"Group {grouped} clashes" : "Group clashes";
+            Summary = sample ? "examples"
+                : grouped > 0
                 ? $"{groups} groups"
                   + (leftover > 0 ? $" · {leftover} odd clashes go in “{LeftoverName}”" : "")
                   + (loose > 0 ? $" · {loose} single clashes stay loose" : "")
@@ -786,6 +809,7 @@ public sealed class ClashGrouperPanelViewModel : ObservableBase, IDisposable
     public ICommand DeletePresetCommand { get; }
     public ICommand ToggleMoreCommand { get; }
     public ICommand RunTestCommand { get; }
+    public ICommand PreviewAllCommand { get; }
 
     /// <summary>Runs a test that has no results yet, then ticks it so the preview shows its clashes.</summary>
     private void OnRunTest(ClashTestItem item)
@@ -826,6 +850,7 @@ public sealed class ClashGrouperPanelViewModel : ObservableBase, IDisposable
         var set = CurrentRuleSet();
         _busy = true;
         int grouped = 0, groups = 0;
+        var plans = new List<GroupingPlan>();
         try
         {
             using (new WaitCursor())
@@ -834,11 +859,18 @@ public sealed class ClashGrouperPanelViewModel : ObservableBase, IDisposable
                 foreach (var (item, test) in LiveSelected())
                 {
                     var plan = GroupPlanner.Plan(ctx, test, set);
+                    plans.Add(plan);
                     if (plan.Groups.Count == 0) continue;
                     item.Refresh(ClashGroupWriter.Apply(_doc, plan));
                     grouped += plan.Grouped;
                     groups += plan.Groups.Count;
                 }
+            }
+            if (groups == 0)
+            {
+                // The quick preview can't tell that every group would be too small.
+                SetMessage(WhyNothing(tests, plans, set), true);
+                return;
             }
             var done = $"Done: {grouped} clashes in {groups} groups. Ctrl+Z undoes each test.";
             if (RememberRules)
