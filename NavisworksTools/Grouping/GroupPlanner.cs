@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -52,6 +53,20 @@ public static class GroupPlanner
     public static GroupingPlan Plan(GroupingContext ctx, ClashTest test, RuleSet set, int sample = 0)
     {
         var plan = new GroupingPlan { Test = test, RuleSet = set };
+        foreach (var _ in PlanSteps(ctx, plan, sample, null)) { }
+        return plan;
+    }
+
+    /// <summary>
+    /// Fills in a plan that has its test and rules, yielding after each clash so a progress window
+    /// can redraw. Each clash read advances <paramref name="progress"/> (may be null) by one.
+    /// </summary>
+    public static IEnumerable PlanSteps(GroupingContext ctx, GroupingPlan plan, int sample, JobProgress progress)
+    {
+        var test = plan.Test;
+        var set = plan.RuleSet;
+        var defs = set.Rules ?? new List<RuleDefinition>();
+        var rules = CreateRules(defs);
 
         var candidates = set.Mode == RegroupMode.RegroupAll
             ? EachResult(test)
@@ -64,6 +79,8 @@ public static class GroupPlanner
             if (statuses.Count != 0 && !statuses.Contains(r.Status.ToString()))
             {
                 plan.FilteredOut++;
+                progress?.Advance();
+                yield return null;
                 continue;
             }
             if (sample > 0 && eligible.Count == sample)
@@ -71,13 +88,19 @@ public static class GroupPlanner
                 plan.IsSample = true;
                 break;
             }
-            eligible.Add(new ClashInfo(r));
+            var clash = new ClashInfo(r);
+            foreach (var rule in rules) rule.Prepare(clash, ctx);
+            eligible.Add(clash);
+            progress?.Advance();
+            if (progress != null) progress.Count = $"{eligible.Count:N0} clashes read";
+            yield return null;
         }
         plan.Considered = eligible.Count;
-        if (eligible.Count == 0) return plan;
+        if (eligible.Count == 0) yield break;
 
-        var defs = set.Rules ?? new List<RuleDefinition>();
-        var rules = CreateRules(defs);
+        if (progress != null) progress.Count = $"Sorting {eligible.Count:N0} clashes into groups…";
+        yield return SlicedJob.Redraw;
+
         var buckets = new Dictionary<string, List<ClashResult>>(StringComparer.Ordinal);
         Partition(ctx, eligible, rules, 0, new List<string>(), set.Separator ?? " | ", buckets, test.DisplayName);
 
@@ -164,7 +187,6 @@ public static class GroupPlanner
         }
 
         plan.Groups.Sort((a, b) => NaturalCompare(a.Name, b.Name));
-        return plan;
     }
 
     private static readonly Regex LeadingNumber = new(@"^\s*(\d+)\s*(?:[-–—:.)]\s*|\s+)(.+)$", RegexOptions.Compiled);

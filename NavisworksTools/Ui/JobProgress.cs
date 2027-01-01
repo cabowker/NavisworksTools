@@ -37,6 +37,9 @@ public sealed class JobProgress
     /// <summary>The running count under the bar.</summary>
     public string Count { get; set; } = string.Empty;
 
+    /// <summary>False while stopping would leave something half done. The Cancel button is then off.</summary>
+    public bool CanCancel { get; set; } = true;
+
     public ProgressRow Current { get; private set; }
     private long _finished, _total;
     private int _inRow;
@@ -65,6 +68,20 @@ public sealed class JobProgress
         row.State = ProgressRowState.Done;
     }
 
+    /// <summary>
+    /// "0:42 so far, about 2 min left". The estimate takes the work left to go at the average speed
+    /// so far, and waits until there is enough to go on.
+    /// </summary>
+    public static string TimeText(TimeSpan elapsed, double fraction)
+    {
+        string text = $"{(int)elapsed.TotalMinutes}:{elapsed.Seconds:00} so far";
+        if (elapsed.TotalSeconds < 3 || fraction < 0.03 || fraction >= 1) return text;
+        double left = elapsed.TotalSeconds * (1 - fraction) / fraction;
+        return text + (left < 10 ? ", a few seconds left"
+            : left <= 50 ? $", about {Math.Ceiling(left / 10) * 10:0} sec left"
+            : $", about {Math.Max(1, Math.Round(left / 60)):0} min left");
+    }
+
     /// <summary>0 to 1.</summary>
     public double Fraction => _total == 0 ? 0 : Math.Min(1, (_finished + Math.Min(_inRow, Current?.Size ?? 0)) / (double)_total);
 }
@@ -76,6 +93,9 @@ public sealed class JobProgress
 /// </summary>
 public sealed class SlicedJob : IDisposable
 {
+    /// <summary>Yield this before one long piece of work, so the window shows what it is first.</summary>
+    public static readonly object Redraw = new();
+
     private readonly IEnumerator _steps;
 
     public SlicedJob(IEnumerable steps) => _steps = steps.GetEnumerator();
@@ -87,6 +107,7 @@ public sealed class SlicedJob : IDisposable
         do
         {
             if (!_steps.MoveNext()) return true;
+            if (ReferenceEquals(_steps.Current, Redraw)) return false;
         } while (clock.ElapsedMilliseconds < milliseconds);
         return false;
     }

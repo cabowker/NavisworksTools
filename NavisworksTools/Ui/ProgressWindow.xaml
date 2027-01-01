@@ -14,6 +14,7 @@
                 <TextBlock x:Name="PercentText" DockPanel.Dock="Right" Foreground="#FF6B6B6B"/>
                 <TextBlock x:Name="CountText" Foreground="#FF6B6B6B"/>
             </DockPanel>
+            <TextBlock x:Name="TimeText" Foreground="#FF6B6B6B" Margin="0,2,0,0"/>
         </StackPanel>
 
         <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">

@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
@@ -725,7 +726,18 @@ public sealed class ClashGrouperPanelViewModel : ObservableBase, IDisposable
         {
             await _ui.InvokeAsync(() => { }, DispatcherPriority.Background); // let the spinner paint
             var ctx = Context();
-            var plans = LiveSelected().Select(p => GroupPlanner.Plan(ctx, p.Test, set, all ? 0 : PreviewClashes)).ToList();
+            var plans = new List<GroupingPlan>();
+            if (!all)
+                plans.AddRange(LiveSelected().Select(p => GroupPlanner.Plan(ctx, p.Test, set, PreviewClashes)));
+            else
+            {
+                var progress = new JobProgress();
+                if (!Ui.ProgressWindow.Run(null, "Preview All Clashes", progress, PreviewAllSteps(ctx, set, plans, progress), HelpPages.GroupClashes))
+                {
+                    _previewPending = true; // cancelled: back to the quick preview
+                    return;
+                }
+            }
             bool sample = plans.Any(p => p.IsSample);
 
             var lines = plans.SelectMany(p => p.Groups.Select(g => new PreviewLine
@@ -772,6 +784,27 @@ public sealed class ClashGrouperPanelViewModel : ObservableBase, IDisposable
             if (_previewPending) { _previewPending = false; SchedulePreview(); }
         }
     }
+
+    private IEnumerable PreviewAllSteps(GroupingContext ctx, RuleSet set, List<GroupingPlan> plans, JobProgress progress)
+    {
+        var work = LiveSelected().Select(p => (p.Test, Row: new ProgressRow(p.Item.DisplayName, ClashesToRead(p.Item, set)))).ToList();
+        foreach (var w in work) progress.AddRow(w.Row);
+        for (int i = 0; i < work.Count; i++)
+        {
+            var (test, row) = work[i];
+            progress.Step = $"Reading clash test {i + 1} of {work.Count}";
+            progress.Start(row);
+            yield return null;
+
+            var plan = new GroupingPlan { Test = test, RuleSet = set };
+            foreach (var step in GroupPlanner.PlanSteps(ctx, plan, 0, progress)) yield return step;
+            plans.Add(plan);
+            progress.Finish(row, $"{plan.Groups.Count:N0} groups");
+        }
+    }
+
+    private static int ClashesToRead(ClashTestItem item, RuleSet set)
+        => set.Mode == RegroupMode.RegroupAll ? item.TotalCount : item.UngroupedCount;
 
     private bool NeedsGridButMissing()
         => Chips.Any(c => c.Kind is RuleKind.Level or RuleKind.NearestGrid) && Context().Grid == null;
@@ -849,22 +882,60 @@ public sealed class ClashGrouperPanelViewModel : ObservableBase, IDisposable
         var tests = SelectedTests.ToList();
         var set = CurrentRuleSet();
         _busy = true;
-        int grouped = 0, groups = 0;
+        int grouped = 0, groups = 0, testsDone = 0;
         var plans = new List<GroupingPlan>();
-        try
+
+        IEnumerable Steps(JobProgress progress)
         {
-            using (new WaitCursor())
+            var ctx = Context();
+            // Each clash counts twice: once when it is read, once when it is moved into its group.
+            var work = LiveSelected().Select(p => (p.Item, p.Test, Row: new ProgressRow(p.Item.DisplayName, 2 * ClashesToRead(p.Item, set)))).ToList();
+            foreach (var w in work) progress.AddRow(w.Row);
+            for (int i = 0; i < work.Count; i++)
             {
-                var ctx = Context();
-                foreach (var (item, test) in LiveSelected())
+                var (item, test, row) = work[i];
+                string which = work.Count == 1 ? string.Empty : $"Test {i + 1} of {work.Count}: ";
+                progress.Step = which + "reading clashes";
+                progress.Start(row);
+                yield return null;
+
+                var plan = new GroupingPlan { Test = test, RuleSet = set };
+                foreach (var step in GroupPlanner.PlanSteps(ctx, plan, 0, progress)) yield return step;
+                plans.Add(plan);
+                if (plan.Groups.Count > 0)
                 {
-                    var plan = GroupPlanner.Plan(ctx, test, set);
-                    plans.Add(plan);
-                    if (plan.Groups.Count == 0) continue;
-                    item.Refresh(ClashGroupWriter.Apply(_doc, plan));
+                    progress.Step = which + $"making {plan.Groups.Count:N0} groups";
+                    progress.CanCancel = false; // a test is grouped completely or not at all
+                    yield return SlicedJob.Redraw;
+                    foreach (var step in ClashGroupWriter.ApplySteps(_doc, plan, progress)) yield return step;
+                    progress.CanCancel = true;
+                    item.Refresh(plan.Test);
                     grouped += plan.Grouped;
                     groups += plan.Groups.Count;
                 }
+                testsDone++;
+                progress.Finish(row, plan.Groups.Count == 0 ? "nothing to group" : $"{plan.Grouped:N0} clashes in {plan.Groups.Count:N0} groups");
+                yield return null;
+            }
+        }
+
+        try
+        {
+            var progress = new JobProgress();
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            bool finished = Ui.ProgressWindow.Run(null, "Group Clashes", progress, Steps(progress), HelpPages.GroupClashes);
+            Logger.Info($"Group Clashes: {(finished ? "done" : "cancelled")}, {grouped} clashes in {groups} groups, {testsDone} of {progress.Rows.Count} tests, {clock.ElapsedMilliseconds} ms.");
+            if (!finished)
+            {
+                SetMessage(groups == 0
+                    ? "Cancelled. Nothing was grouped."
+                    : $"Cancelled after {testsDone} of {progress.Rows.Count} tests: {grouped} clashes in {groups} groups. Ctrl+Z undoes each test.", true);
+                _sticky = Message;
+                _stickyWarn = true;
+                UpdateBanner();
+                _previewPending = false;
+                SchedulePreview();
+                return;
             }
             if (groups == 0)
             {

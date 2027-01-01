@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
@@ -55,7 +56,7 @@ public static class RunAllClashes
             if (skipped > 0) ask += $"\n   • {Tests(skipped)} won't be grouped";
             ask += "\n\nNew clashes join the group they match, or start a new numbered group. Existing groups, comments and assignments are left as they are." +
                    "\n\nYes = run and group      No = run only" +
-                   "\n\nOn big models this can take a few minutes, and Navisworks won't respond until it finishes.";
+                   "\n\nOn big models this can take a few minutes. Navisworks won't respond while the tests run; a progress window shows the grouping.";
             var answer = MessageBox.Show(ask, "Run All Clashes", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
             if (answer == MessageBoxResult.Cancel) return;
             group = answer == MessageBoxResult.Yes;
@@ -84,9 +85,10 @@ public static class RunAllClashes
         RegroupResult regroup = null;
         if (group)
         {
-            Mouse.OverrideCursor = Cursors.Wait;
-            try { regroup = Regroup(doc, memory, fallback); }
-            finally { Mouse.OverrideCursor = old; }
+            regroup = new RegroupResult();
+            var progress = new JobProgress();
+            regroup.Cancelled = !Ui.ProgressWindow.Run(null, "Group New Clashes", progress,
+                RegroupSteps(doc, memory, fallback, regroup, progress), HelpPages.ClashNGroup);
         }
         clock.Stop();
 
@@ -107,6 +109,8 @@ public static class RunAllClashes
     private sealed class RegroupResult
     {
         public int Tests, AddedToExisting, NewGroups, InNewGroups, Leftovers;
+        public bool Cancelled;
+        public int TestsToGroup;
         public List<string> Errors { get; } = new();
 
         public string Describe()
@@ -122,6 +126,8 @@ public static class RunAllClashes
                 if (InNewGroups > 0) s += $"\n   {InNewGroups} in {NewGroups} new group{(NewGroups == 1 ? "" : "s")}";
                 if (Leftovers > 0) s += $"\n   ({Leftovers} of them in the leftovers group)";
             }
+            if (Cancelled)
+                s += $"\nGrouping was cancelled after {Tests + Errors.Count} of {TestsToGroup} tests. The rest still have their new clashes loose.";
             if (Errors.Count > 0)
                 s += $"\n{Errors.Count} test(s) couldn't be grouped; details are in {Logger.LogFilePath}";
             return s;
@@ -133,42 +139,99 @@ public static class RunAllClashes
     /// when it has none. New clashes join a matching existing group or start a new one; existing
     /// groups are never broken up.
     /// </summary>
-    private static RegroupResult Regroup(Document doc, Dictionary<Guid, RuleSet> memory, RuleSet fallback)
+    private static IEnumerable RegroupSteps(Document doc, Dictionary<Guid, RuleSet> memory, RuleSet fallback,
+        RegroupResult result, JobProgress progress)
     {
-        var result = new RegroupResult();
-        var guids = ClashTestTree.AllTests(doc).Select(t => t.Guid).ToList();
-        foreach (var guid in guids)
+        var work = new List<(Guid Guid, RuleSet Set, ProgressRow Row)>();
+        foreach (var t in ClashTestTree.AllTests(doc))
         {
-            if (!memory.TryGetValue(guid, out var set)) set = fallback;
+            if (!memory.TryGetValue(t.Guid, out var set)) set = fallback;
             if (set == null) continue;
+            // Each loose clash counts twice: once when it is read, once when it is moved into its group.
+            var row = new ProgressRow(t.DisplayName, 2 * t.Children.OfType<ClashResult>().Count());
+            progress.AddRow(row);
+            work.Add((t.Guid, set, row));
+        }
+        result.TestsToGroup = work.Count;
+
+        for (int i = 0; i < work.Count; i++)
+        {
+            var (guid, set, row) = work[i];
+            string which = $"Test {i + 1} of {work.Count}: ";
+            progress.Step = which + "reading new clashes";
+            progress.Count = string.Empty;
+            progress.Start(row);
+            yield return null;
 
             // Running and grouping replace the test objects; look each one up fresh.
             var test = ClashTestTree.AllTests(doc).FirstOrDefault(t => t.Guid == guid);
-            if (test == null) continue;
-            try
+            if (test == null)
             {
-                set.Mode = RegroupMode.UngroupedOnly;
-                // Fresh context per test: writing groups replaces objects a shared cache would hold.
-                var plan = GroupPlanner.Plan(new GroupingContext(doc), test, set);
-                if (plan.Groups.Count > 0)
-                {
-                    ClashGroupWriter.Apply(doc, plan);
-                    foreach (var g in plan.Groups)
-                    {
-                        if (g.MergesExisting) result.AddedToExisting += g.Count;
-                        else { result.NewGroups++; result.InNewGroups += g.Count; }
-                    }
-                    result.Leftovers += plan.Leftovers;
-                }
-                result.Tests++;
+                progress.Finish(row, "not found");
+                continue;
             }
-            catch (Exception ex)
+
+            set.Mode = RegroupMode.UngroupedOnly;
+            var plan = new GroupingPlan { Test = test, RuleSet = set };
+            Exception error = null;
+            foreach (var step in UntilError(GroupOne(doc, plan, which, progress), ex => error = ex)) yield return step;
+            progress.CanCancel = true;
+
+            if (error != null)
             {
-                Logger.Error($"Run All Clashes: regrouping '{test.DisplayName}' failed.", ex);
-                result.Errors.Add(test.DisplayName);
+                Logger.Error($"Run All Clashes: regrouping '{row.Name}' failed.", error);
+                result.Errors.Add(row.Name);
+                progress.Finish(row, "couldn't be grouped");
+                continue;
+            }
+            foreach (var g in plan.Groups)
+            {
+                if (g.MergesExisting) result.AddedToExisting += g.Count;
+                else { result.NewGroups++; result.InNewGroups += g.Count; }
+            }
+            if (plan.Groups.Count > 0) result.Leftovers += plan.Leftovers;
+            result.Tests++;
+            progress.Finish(row, plan.Groups.Count == 0 ? "nothing to group" : $"{plan.Grouped:N0} grouped");
+            yield return null;
+        }
+    }
+
+    private static IEnumerable GroupOne(Document doc, GroupingPlan plan, string which, JobProgress progress)
+    {
+        // Fresh context per test: writing groups replaces objects a shared cache would hold.
+        foreach (var step in GroupPlanner.PlanSteps(new GroupingContext(doc), plan, 0, progress)) yield return step;
+        if (plan.Groups.Count == 0) yield break;
+
+        progress.Step = which + "grouping new clashes";
+        progress.CanCancel = false; // a test is grouped completely or not at all
+        yield return SlicedJob.Redraw;
+        foreach (var step in ClashGroupWriter.ApplySteps(doc, plan, progress)) yield return step;
+    }
+
+    /// <summary>Runs the steps, but ends at the first error and reports it, so the next test can go on.</summary>
+    private static IEnumerable UntilError(IEnumerable steps, Action<Exception> report)
+    {
+        var e = steps.GetEnumerator();
+        try
+        {
+            while (true)
+            {
+                try
+                {
+                    if (!e.MoveNext()) yield break;
+                }
+                catch (Exception ex)
+                {
+                    report(ex);
+                    yield break;
+                }
+                yield return e.Current;
             }
         }
-        return result;
+        finally
+        {
+            (e as IDisposable)?.Dispose();
+        }
     }
 
     private sealed class Totals

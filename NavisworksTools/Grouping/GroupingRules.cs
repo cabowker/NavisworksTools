@@ -16,6 +16,12 @@ public abstract class GroupingRule
     /// <summary>Returns one group name per clash, in the same order.</summary>
     public abstract string[] Assign(IReadOnlyList<ClashInfo> clashes, GroupingContext ctx);
 
+    /// <summary>
+    /// Looks up what <see cref="Assign"/> needs about one clash, ahead of time. That is the slow part,
+    /// so doing it clash by clash lets a progress window keep up.
+    /// </summary>
+    public virtual void Prepare(ClashInfo clash, GroupingContext ctx) { }
+
     /// <param name="gridAbove">A Grid rule runs earlier in the stack, so clusters shouldn't be named after grids again.</param>
     public static GroupingRule Create(RuleDefinition d, bool gridAbove = false) => d.Kind switch
     {
@@ -36,10 +42,13 @@ public abstract class GroupingRule
 internal sealed class PerClashRule : GroupingRule
 {
     private readonly Func<ClashInfo, GroupingContext, string> _name;
+    private readonly Dictionary<ClashInfo, string> _known = new();
     public PerClashRule(Func<ClashInfo, GroupingContext, string> name) => _name = name;
 
     public override string[] Assign(IReadOnlyList<ClashInfo> clashes, GroupingContext ctx)
-        => clashes.Select(c => _name(c, ctx)).ToArray();
+        => clashes.Select(c => _known.TryGetValue(c, out var name) ? name : _name(c, ctx)).ToArray();
+
+    public override void Prepare(ClashInfo clash, GroupingContext ctx) => _known[clash] = _name(clash, ctx);
 }
 
 internal sealed class PropertyRule : GroupingRule
@@ -52,6 +61,13 @@ internal sealed class PropertyRule : GroupingRule
         _side = side;
         _category = (category ?? string.Empty).Trim();
         _property = (property ?? string.Empty).Trim();
+    }
+
+    // The context remembers each property it has read.
+    public override void Prepare(ClashInfo clash, GroupingContext ctx)
+    {
+        if (_side != ItemSide.Item2) ctx.FindProperty(clash.Item1, _category, _property);
+        if (_side is ItemSide.Item2 or ItemSide.Pair) ctx.FindProperty(clash.Item2, _category, _property);
     }
 
     public override string[] Assign(IReadOnlyList<ClashInfo> clashes, GroupingContext ctx)
@@ -78,6 +94,13 @@ internal sealed class SharedElementRule : GroupingRule
 {
     private readonly ItemSide _side;
     public SharedElementRule(ItemSide side) => _side = side;
+
+    // The context remembers each element's owner and key.
+    public override void Prepare(ClashInfo clash, GroupingContext ctx)
+    {
+        if (_side != ItemSide.Item2 && clash.Item1 != null) ctx.ItemKey(ctx.ElementOwner(clash.Item1));
+        if (_side != ItemSide.Item1 && clash.Item2 != null) ctx.ItemKey(ctx.ElementOwner(clash.Item2));
+    }
 
     public override string[] Assign(IReadOnlyList<ClashInfo> clashes, GroupingContext ctx)
     {

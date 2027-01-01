@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using Autodesk.Navisworks.Api;
@@ -22,13 +23,23 @@ public static class ClashGroupWriter
     /// <summary>Applies a plan to its (live) test. Returns the live test.</summary>
     public static ClashTest Apply(Document doc, GroupingPlan plan)
     {
+        foreach (var _ in ApplySteps(doc, plan, null)) { }
+        return plan.Test;
+    }
+
+    /// <summary>
+    /// The same, yielding after each clash so a progress window can redraw. Run it to the end:
+    /// stopping early leaves the undo step open half-way.
+    /// </summary>
+    public static IEnumerable ApplySteps(Document doc, GroupingPlan plan, JobProgress progress)
+    {
         var target = new Dictionary<Guid, string>();
         foreach (var g in plan.Groups)
         foreach (var r in g.Results)
             target[r.Guid] = g.Name;
 
         bool keepExisting = (plan.RuleSet?.Mode ?? RegroupMode.UngroupedOnly) == RegroupMode.UngroupedOnly;
-        return Rebuild(doc, plan.Test, target, keepExisting, pullFromGroups: false, "Group clashes");
+        return RebuildSteps(doc, plan.Test, target, keepExisting, pullFromGroups: false, "Group clashes", progress);
     }
 
     /// <summary>Moves every clash in the test back to the top level and removes the groups.</summary>
@@ -51,6 +62,21 @@ public static class ClashGroupWriter
     private static ClashTest Rebuild(Document doc, ClashTest test, Dictionary<Guid, string> target,
         bool keepExisting, bool pullFromGroups, string undoName)
     {
+        foreach (var _ in RebuildSteps(doc, test, target, keepExisting, pullFromGroups, undoName, null)) { }
+        return test;
+    }
+
+    private static IEnumerable RebuildSteps(Document doc, ClashTest test, Dictionary<Guid, string> target,
+        bool keepExisting, bool pullFromGroups, string undoName, JobProgress progress)
+    {
+        int moved = 0;
+        void Moved()
+        {
+            if (progress == null) return;
+            progress.Advance();
+            progress.Count = $"{++moved:N0} clashes moved";
+        }
+
         var dct = doc.GetClash().TestsData;
 
         using (var tx = doc.BeginTransaction(undoName))
@@ -72,6 +98,7 @@ public static class ClashGroupWriter
             {
                 dct.TestsAddCopy(test, new ClashResultGroup { DisplayName = name });
                 dest[name] = (ClashResultGroup)test.Children[test.Children.Count - 1];
+                yield return null;
             }
 
             ClashResultGroup DestFor(ClashResult r)
@@ -82,7 +109,10 @@ public static class ClashGroupWriter
             {
                 if (test.Children[i] is not ClashResult r) continue;
                 var to = DestFor(r);
-                if (to != null) dct.TestsMove(test, i, to, to.Children.Count);
+                if (to == null) continue;
+                dct.TestsMove(test, i, to, to.Children.Count);
+                Moved();
+                yield return null;
             }
 
             // 2. Clashes already inside a group.
@@ -98,6 +128,9 @@ public static class ClashGroupWriter
                     if (to != null && to.Equals(g)) continue;
                     if (to != null) dct.TestsMove(g, i, to, to.Children.Count);
                     else if (explode) dct.TestsMove(g, i, test, test.Children.Count);
+                    else continue;
+                    Moved();
+                    yield return null;
                 }
 
                 // Remove groups this run emptied (or exploded). Leave any group the user had left empty.
@@ -105,9 +138,9 @@ public static class ClashGroupWriter
                     dct.TestsRemove(test, g);
             }
 
+            if (progress != null) progress.Count = "Finishing the test…";
+            yield return SlicedJob.Redraw;
             tx.Commit();
         }
-
-        return test;
     }
 }

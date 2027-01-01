@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Runtime.ExceptionServices;
 using System.Windows;
 using System.Windows.Input;
@@ -11,7 +12,7 @@ namespace NavisworksClashGrouping.Ui;
 
 /// <summary>
 /// Shows how far a long job is and lets the user cancel it. Modal, so nothing in Navisworks can
-/// change the model or the clashes while the job reads them.
+/// change the model or the clashes while the job works on them.
 /// </summary>
 public partial class ProgressWindow : Window
 {
@@ -21,17 +22,19 @@ public partial class ProgressWindow : Window
 
     private readonly JobProgress _progress;
     private readonly SlicedJob _job;
+    private readonly Stopwatch _clock;
     private ProgressRow _shown;
     private bool _finished, _cancelled;
     private Exception _error;
 
-    private ProgressWindow(string title, JobProgress progress, SlicedJob job)
+    private ProgressWindow(string title, JobProgress progress, SlicedJob job, Stopwatch clock, string helpPage)
     {
         InitializeComponent();
-        HelpPages.OpenOnF1(this, HelpPages.ExportClashes); // only exports show progress so far
+        HelpPages.OpenOnF1(this, helpPage);
         Title = title;
         _progress = progress;
         _job = job;
+        _clock = clock;
         RowList.ItemsSource = progress.Rows;
         ShowProgress();
         ContentRendered += (_, _) => Next();
@@ -41,8 +44,10 @@ public partial class ProgressWindow : Window
     /// Runs <paramref name="steps"/> to the end. False when the user cancelled it. Anything the job
     /// throws comes out of here. <paramref name="owner"/> null means the Navisworks window.
     /// </summary>
-    public static bool Run(Window owner, string title, JobProgress progress, IEnumerable steps)
+    public static bool Run(Window owner, string title, JobProgress progress, IEnumerable steps,
+        string helpPage = HelpPages.ExportClashes)
     {
+        var clock = Stopwatch.StartNew();
         using var job = new SlicedJob(steps);
 
         var old = Mouse.OverrideCursor;
@@ -56,7 +61,7 @@ public partial class ProgressWindow : Window
             Mouse.OverrideCursor = old;
         }
 
-        var w = new ProgressWindow(title, progress, job);
+        var w = new ProgressWindow(title, progress, job, clock, helpPage);
         if (owner != null) w.Owner = owner;
         else
         {
@@ -96,6 +101,8 @@ public partial class ProgressWindow : Window
         StepText.Text = _progress.Step;
         CountText.Text = _progress.Count;
         Bar.Value = _progress.Fraction;
+        TimeText.Text = JobProgress.TimeText(_clock.Elapsed, _progress.Fraction);
+        CancelButton.IsEnabled = _progress.CanCancel;
         PercentText.Text = $"{(int)(_progress.Fraction * 100)}%";
         if (_progress.Current == null || _progress.Current == _shown) return;
         _shown = _progress.Current;
@@ -106,6 +113,8 @@ public partial class ProgressWindow : Window
     protected override void OnClosing(CancelEventArgs e)
     {
         base.OnClosing(e);
-        if (!_finished && _error == null) _cancelled = true;
+        if (_finished || _error != null) return;
+        if (_progress.CanCancel) _cancelled = true;
+        else e.Cancel = true;
     }
 }
