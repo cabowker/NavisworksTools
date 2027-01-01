@@ -33,6 +33,12 @@ public sealed class ExportNode : ObservableBase
     /// </summary>
     public bool IsAlternative { get; set; }
 
+    /// <summary>
+    /// A viewpoint whose match is weak. Ticking its folder leaves it alone, so it is only exported
+    /// once the user has ticked it.
+    /// </summary>
+    public bool IsUnsure { get; set; }
+
     /// <summary>What a viewpoint's camera shows, such as "likely 0004 - Level 2"; goes before the count.</summary>
     public string Likely { get; set; }
 
@@ -93,7 +99,7 @@ public sealed class ExportNode : ObservableBase
         // Unticking clears everything. Ticking takes the best match, or the next best if a filter hides it.
         if (value && rows.Any(c => c.IsAlternative))
             rows = rows.Any(c => !c.IsAlternative) ? rows.Where(c => !c.IsAlternative).ToList() : rows.Take(1).ToList();
-        foreach (var c in rows) c.SetCheckedDown(value);
+        foreach (var c in rows.Where(c => !value || !c.IsUnsure)) c.SetCheckedDown(value);
         Recalc();
     }
 
@@ -107,9 +113,10 @@ public sealed class ExportNode : ObservableBase
     {
         if (IsLeaf) return;
         var shown = Children.Where(c => c.Counts).ToList();
-        var main = shown.Where(c => !c.IsAlternative).ToList();
+        var main = shown.Where(c => !c.IsAlternative && !c.IsUnsure).ToList();
         bool? state = shown.All(c => c._isChecked == false) ? false
             : main.Count > 0 ? main.All(c => c._isChecked == true) ? true : null
+            : shown[0].IsUnsure ? shown.All(c => c._isChecked == true) ? true : null
             : shown.Any(c => c._isChecked == true) ? true : null; // only alternatives: any one will do
         SetChecked(state);
     }
@@ -144,11 +151,14 @@ public sealed class ExportNode : ObservableBase
         foreach (var c in Children)
         {
             int shown = c.ApplyFilter(keep, showDisabled);
-            if (!c.IsAlternative) n += shown;
+            if (!c.IsAlternative && !c.IsUnsure) n += shown;
         }
+        int unsure = Kind == ExportNodeKind.Folder
+            ? SelfAndDescendants().Count(d => d.IsUnsure && d.IsVisible) : 0;
         IsVisible = Children.Any(c => c.IsVisible);
         string count = n == 1 ? "1 clash" : $"{n} clashes";
         Detail = Likely == null ? count : n == 0 ? "see the clashes below" : $"{Likely} · {count}";
+        if (unsure > 0) Detail += $" · {unsure} not sure";
         Recalc();
         return n;
     }

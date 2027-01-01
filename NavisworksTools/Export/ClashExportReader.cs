@@ -96,7 +96,7 @@ public static class ClashExportReader
 
         var matcher = new ViewpointMatcher(records);
         var locator = new ViewpointLocator(records);
-        int byName = 0, byCamera = 0, none = 0;
+        int byName = 0, byCamera = 0, unsure = 0, none = 0;
 
         IEnumerable Walk(GroupItem folder, ExportNode into, List<string> path)
         {
@@ -113,12 +113,13 @@ public static class ClashExportReader
                     }
                     else
                     {
-                        var seen = locator.Find(vp, match.Candidates ?? records, out string about);
-                        if (seen.Count > 0) byCamera++; else none++;
+                        var seen = locator.Find(vp, match.Candidates ?? records);
+                        if (seen.Items.Count > 0) byCamera++; else none++;
+                        if (seen.Items.Count > 0 && !seen.IsSure) unsure++;
                         if (byCamera + none <= 100)
                             Logger.Info($"Export Clashes: viewpoint '{string.Join(" / ", path.Concat(new[] { vp.DisplayName }))}': "
-                                + (seen.Count > 0 ? $"likely '{seen[0].Clashes[0].TestName} / {seen[0].Name}'" : "nothing found") + $" ({about}).");
-                        node = seen.Count > 0
+                                + (seen.Items.Count > 0 ? $"likely '{seen.Items[0].Clashes[0].TestName} / {seen.Items[0].Name}'" : "nothing found") + $" ({seen.About}).");
+                        node = seen.Items.Count > 0
                             ? SeenViewpoint(vp.DisplayName, seen)
                             : new ExportNode(ExportNodeKind.Viewpoint, vp.DisplayName, null, false,
                                 match.Candidates != null ? match.Problem : "no clash in view");
@@ -140,7 +141,7 @@ public static class ClashExportReader
         }
 
         foreach (var _ in Walk(root, null, new List<string>())) yield return null;
-        Logger.Info($"Export Clashes: viewpoints matched by name {byName}, by camera {byCamera}, not at all {none}.");
+        Logger.Info($"Export Clashes: viewpoints matched by name {byName}, by camera {byCamera} ({unsure} not sure), not at all {none}.");
     }
 
     private static ExportNode NamedViewpoint(string name, ViewpointMatch match)
@@ -154,10 +155,14 @@ public static class ClashExportReader
     }
 
     /// <summary>The best match first, then the alternatives. Ticking the viewpoint ticks the best match.</summary>
-    private static ExportNode SeenViewpoint(string name, List<SeenItem> seen)
+    private static ExportNode SeenViewpoint(string name, SeenClashes seen)
     {
-        var node = new ExportNode(ExportNodeKind.Viewpoint, name) { Likely = $"likely {seen[0].Name}" };
-        foreach (var item in seen)
+        var node = new ExportNode(ExportNodeKind.Viewpoint, name) 
+        {
+            Likely = (seen.IsSure ? "likely " : "not sure, maybe ") + seen.Items[0].Name,
+            IsUnsure = !seen.IsSure,
+        };
+        foreach (var item in seen.Items)
         {
             ExportNode child;
             if (item.IsGroup)
@@ -166,7 +171,7 @@ public static class ClashExportReader
                 foreach (var r in item.Clashes) child.Add(new ExportNode(ExportNodeKind.Clash, r.ClashName, r));
             }
             else child = new ExportNode(ExportNodeKind.Clash, item.Name, item.Clashes[0]);
-            child.IsAlternative = !ReferenceEquals(item, seen[0]);
+            child.IsAlternative = !ReferenceEquals(item, seen.Items[0]);
             node.Add(child);
         }
         return node;

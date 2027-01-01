@@ -181,7 +181,7 @@ public sealed class ClashExportViewModel : ObservableBase
                     .Count(n => n.Kind == ExportNodeKind.Viewpoint);
                 ViewpointNote = vps == 0
                     ? "No saved viewpoints in this file."
-                    : $"Clashes found for {matched} of {vps} viewpoints. \"Likely\" means the clash nearest the center of the view: expand the viewpoint to check it or tick others close by.";
+                    : $"Clashes found for {matched} of {vps} viewpoints. \"Likely\" is the best match in the view. \"Not sure\" ones aren't ticked with their folder: expand them and tick the right clash.";
 
                 ApplyFilter();
                 if (_records.Count == 0)
@@ -211,7 +211,7 @@ public sealed class ClashExportViewModel : ObservableBase
 
     private void SetAll(bool value)
     {
-        foreach (var r in ActiveRoots.Where(r => r.IsVisible)) r.IsChecked = value;
+        foreach (var r in ActiveRoots.Where(r => r.IsVisible && (!value || !r.IsUnsure))) r.IsChecked = value;
     }
 
     private void Expand(bool value)

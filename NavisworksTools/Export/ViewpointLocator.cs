@@ -5,79 +5,125 @@ using Autodesk.Navisworks.Api;
 
 namespace NavisworksClashGrouping.Export;
 
-/// <summary>A clash, or a whole group, that a viewpoint shows.</summary>
+/// <summary>A clash, or the clashes of a group, that a viewpoint shows.</summary>
 public sealed class SeenItem
 {
     public string Name { get; set; }
     public bool IsGroup { get; set; }
+
+    /// <summary>For a group, only those in view.</summary>
     public IReadOnlyList<ClashRecord> Clashes { get; set; }
 }
 
+/// <summary>What a viewpoint shows, best first; empty when no clash is in view.</summary>
+public sealed class SeenClashes
+{
+    public List<SeenItem> Items { get; } = new();
+
+    /// <summary>False when the best match is weak, so the user should check it.</summary>
+    public bool IsSure { get; set; }
+
+    /// <summary>How it was decided, for the log.</summary>
+    public string About { get; set; }
+}
+
 /// <summary>
-/// Finds the clashes a saved viewpoint shows when its name doesn't say: those nearest to the center
-/// of its view. Clashes whose elements the viewpoint hides, or that its section planes
-/// cut away, are passed over. The result is a good guess, not a certainty, so the next
-/// nearest ones are returned too for the user to pick from.
+/// Finds the clashes a saved viewpoint shows when its name isn't that of a clash or group: those
+/// nearest to the center of its view, preferring the trades its name mentions and trade against
+/// trade over walls and floors (<see cref="TradeHints"/>). Clashes whose elements the viewpoint
+/// hides, or that its section planes cut away, are passed over. The result is a good guess, not a
+/// certainty, so the next best ones are returned too for the user to pick from.
 /// </summary>
 public sealed class ViewpointLocator
 {
     /// <summary>The best match and the alternatives listed under it.</summary>
     private const int MaxItems = 11;
 
-    /// <summary>Checking for hidden elements is slow, so only the nearest clashes are checked.</summary>
+    /// <summary>Checking for hidden elements is slow, so only the best clashes are checked.</summary>
     private const int MaxChecked = 500;
 
-    private readonly Dictionary<(Guid, Guid), List<ClashRecord>> _groups;
+    /// <summary>A match further from the center than this is not sure. 1 is half the height of the view.</summary>
+    private const double SureWithin = 0.5;
+
+    /// <summary>With more than this many clashes or groups about as good as the best, it is not sure (an overview, say).</summary>
+    private const int MaxRivals = 10;
+
+    private readonly Dictionary<(Guid, Guid), int> _groupSizes;
+    private readonly TradeHints _hints;
 
     public ViewpointLocator(IReadOnlyList<ClashRecord> records)
-        => _groups = records.Where(r => r.GroupName != null)
-            .GroupBy(r => (r.TestGuid, r.GroupGuid)).ToDictionary(g => g.Key, g => g.ToList());
+    {
+        _groupSizes = records.Where(r => r.GroupName != null)
+            .GroupBy(r => (r.TestGuid, r.GroupGuid)).ToDictionary(g => g.Key, g => g.Count());
+        _hints = new TradeHints(records.Select(r => r.TestName));
+    }
 
     /// <param name="among">The clashes to choose from.</param>
-    /// <param name="about">What was found, for the log.</param>
-    /// <returns>Best first; empty when no clash is in view.</returns>
-    public List<SeenItem> Find(SavedViewpoint saved, IReadOnlyList<ClashRecord> among, out string about)
+    public SeenClashes Find(SavedViewpoint saved, IReadOnlyList<ClashRecord> among)
     {
-        var items = new List<SeenItem>();
+        var result = new SeenClashes();
         try
         {
             var view = saved.Viewpoint;
             var camera = Camera(view);
-            var inView = camera.InView(among.Select(r => r.Center).ToList());
+            var hint = _hints.Read(saved.DisplayName);
+            var penalties = among.Select(r => r.TestName).Distinct().ToDictionary(t => t ?? string.Empty, hint.Penalty);
+            var inView = camera.InView(among.Select(r => r.Center).ToList())
+                .Select(x => (Clash: among[x.Index], x.Score, Total: x.Score + penalties[among[x.Index].TestName ?? string.Empty]))
+                .OrderBy(x => x.Total).ToList();
 
             var hidden = inView.Count > 0 ? Hidden(saved) : null;
             var clip = Clip(view);
-            var ranked = new List<(ClashRecord Clash, double Score)>();
+            int HiddenSides(ClashRecord r)
+                => hidden == null ? 0 : (IsHidden(r.Item1, hidden) ? 1 : 0) + (IsHidden(r.Item2, hidden) ? 1 : 0);
+            bool Shows(ClashRecord r) => HiddenSides(r) < 2 && (clip == null || !clip(r.Center));
+
+            var ranked = new List<(ClashRecord Clash, double Score, double Total)>();
             int passedOver = 0;
-            foreach (var (index, score) in inView.Take(MaxChecked))
+            foreach (var x in inView.Take(MaxChecked))
             {
-                var r = among[index];
-                int hiddenSides = hidden == null ? 0 : (IsHidden(r.Item1, hidden) ? 1 : 0) + (IsHidden(r.Item2, hidden) ? 1 : 0);
-                if (hiddenSides == 2 || (clip != null && clip(r.Center))) { passedOver++; continue; }
-                ranked.Add((r, score + hiddenSides));
+                if (!Shows(x.Clash)) { passedOver++; continue; }
+                ranked.Add((x.Clash, x.Score, x.Total + HiddenSides(x.Clash)));
             }
+            ranked = ranked.OrderBy(x => x.Total).ToList();
 
-            var seenGroups = new HashSet<(Guid, Guid)>();
-            foreach (var (r, _) in ranked.OrderBy(x => x.Score))
+            // One entry per group, where its best clash is.
+            var best = ranked.GroupBy(x => x.Clash.GroupName == null
+                    ? (x.Clash.TestGuid, x.Clash.ClashGuid) : (x.Clash.TestGuid, x.Clash.GroupGuid))
+                .Select(g => g.First()).ToList();
+            foreach (var (r, _, _) in best.Take(MaxItems))
             {
-                if (items.Count == MaxItems) break;
                 if (r.GroupName == null)
-                    items.Add(new SeenItem { Name = r.ClashName, Clashes = new[] { r } });
-                else if (seenGroups.Add((r.TestGuid, r.GroupGuid)))
-                    items.Add(new SeenItem { Name = r.GroupName, IsGroup = true, Clashes = _groups[(r.TestGuid, r.GroupGuid)] });
+                {
+                    result.Items.Add(new SeenItem { Name = r.ClashName, Clashes = new[] { r } });
+                    continue;
+                }
+                var clashes = inView.Select(x => x.Clash)
+                    .Where(c => c.TestGuid == r.TestGuid && c.GroupGuid == r.GroupGuid && Shows(c)).ToList();
+                int all = _groupSizes[(r.TestGuid, r.GroupGuid)];
+                result.Items.Add(new SeenItem
+                {
+                    Name = clashes.Count == all ? r.GroupName : $"{r.GroupName} ({clashes.Count} of {all} in view)",
+                    IsGroup = true,
+                    Clashes = clashes,
+                });
             }
 
-            about = $"{inView.Count} clashes in view, {passedOver} hidden or cut away"
-                + (ranked.Count > 0 ? $", best score {ranked.Min(x => x.Score):0.###}" : string.Empty)
+            int rivals = best.Count > 0 ? best.Count(x => x.Total <= best[0].Total + 0.1) - 1 : 0;
+            result.IsSure = best.Count > 0 && best[0].Score <= SureWithin && rivals <= MaxRivals && hint.Fits(best[0].Clash.TestName);
+            result.About = $"{(result.IsSure ? "sure" : "not sure")}, {inView.Count} clashes in view, {passedOver} hidden or cut away"
+                + (best.Count > 0 ? $", best score {best[0].Score:0.###} (with trades {best[0].Total:0.###}), {rivals} about as good" : string.Empty)
+                + $", trades in name: {(hint.Trades.Count > 0 ? string.Join("+", hint.Trades) : "none")}"
                 + $"; {(camera.Perspective ? "perspective" : "orthographic")}, orbit distance {camera.Focal?.ToString("0.#") ?? "none"}"
                 + $", hides items: {hidden != null}, sectioned: {clip != null}, colors: {saved.ContainsAppearanceOverrides}";
         }
         catch (Exception ex)
         {
             Logger.Error("Finding the clashes in a viewpoint failed.", ex);
-            about = "could not be read";
+            result.Items.Clear();
+            result.About = "could not be read";
         }
-        return items;
+        return result;
     }
 
     private static ViewCamera Camera(Viewpoint v)
