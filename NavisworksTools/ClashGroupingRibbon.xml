@@ -9,11 +9,11 @@
     <RibbonTab Id="ID_ClashGroupTab" Title="BIM Tools" KeyTip="BT">
         <RibbonPanel x:Uid="RibbonPanel_ClashTools">
             <RibbonPanelSource x:Uid="RibbonPanelSource_ClashTools" Title="Clash Tools">
-                <local:NWRibbonButton x:Uid="Button_SelectAndGroup"
-                                      Id="CMD_SelectAndGroup"
+                <local:NWRibbonButton x:Uid="Button_ClashMatrix"
+                                      Id="CMD_ClashMatrix"
                                       Size="Large"
-                                      LargeImage="Resources/SelectAndGroupButton.png"
-                                      Image="Resources/SelectAndGroupButton.png"
+                                      LargeImage="Resources/ClashMatrixButton.png"
+                                      Image="Resources/ClashMatrixButton.png"
                                       ShowText="True"
                                       Orientation="Vertical"/>
 
@@ -25,14 +25,6 @@
                                       ShowText="True"
                                       Orientation="Vertical"/>
 
-                <local:NWRibbonButton x:Uid="Button_RenumberGroups"
-                                      Id="CMD_RenumberGroups"
-                                      Size="Large"
-                                      LargeImage="Resources/RenumberButton.png"
-                                      Image="Resources/RenumberButton.png"
-                                      ShowText="True"
-                                      Orientation="Vertical"/>
-
                 <local:NWRibbonButton x:Uid="Button_RunAllClashes"
                                       Id="CMD_RunAllClashes"
                                       Size="Large"
@@ -41,11 +33,19 @@
                                       ShowText="True"
                                       Orientation="Vertical"/>
 
-                <local:NWRibbonButton x:Uid="Button_ClashMatrix"
-                                      Id="CMD_ClashMatrix"
+                <local:NWRibbonButton x:Uid="Button_SelectAndGroup"
+                                      Id="CMD_SelectAndGroup"
                                       Size="Large"
-                                      LargeImage="Resources/ClashMatrixButton.png"
-                                      Image="Resources/ClashMatrixButton.png"
+                                      LargeImage="Resources/SelectAndGroupButton.png"
+                                      Image="Resources/SelectAndGroupButton.png"
+                                      ShowText="True"
+                                      Orientation="Vertical"/>
+
+                <local:NWRibbonButton x:Uid="Button_RenumberGroups"
+                                      Id="CMD_RenumberGroups"
+                                      Size="Large"
+                                      LargeImage="Resources/RenumberButton.png"
+                                      Image="Resources/RenumberButton.png"
                                       ShowText="True"
                                       Orientation="Vertical"/>
 

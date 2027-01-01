@@ -42,11 +42,11 @@
 <nav aria-label="Contents">
   <strong>BIM Tools Help</strong>
   <a href="#start">Getting started</a>
-  <a href="#select-and-group">Select N Group</a>
-  <a href="#group-clashes">Group Clashes</a>
-  <a href="#renumber-groups">Renumber Groups</a>
-  <a href="#clash-n-group">Clash N Group</a>
   <a href="#clash-matrix">Clash Matrix</a>
+  <a href="#group-clashes">Group Clashes</a>
+  <a href="#clash-n-group">Clash N Group</a>
+  <a href="#select-and-group">Select N Group</a>
+  <a href="#renumber-groups">Renumber Groups</a>
   <a href="#export-clashes">Export Clashes</a>
   <a href="#updates">Check for Updates</a>
   <a href="#problems">Fixing problems</a>
@@ -67,18 +67,36 @@
 <p>Press <kbd>F1</kbd> in a BIM Tools window or pane, or while pointing at one of its ribbon buttons, to open this page at the right place.</p>
 </section>
 
-<section id="select-and-group">
-<h2><img src="images/SelectAndGroupButton.png" alt="">Select N Group</h2>
-<p>Pick elements in the model and put all their clashes into one group.</p>
+<section id="clash-matrix">
+<h2><img src="images/ClashMatrixButton.png" alt="">Clash Matrix</h2>
+<p>Builds and updates clash tests from a grid of trades, so you don't have to set up each test by hand.</p>
 <ol>
-  <li>In Clash Detective, open the test you want to group. The window follows it.</li>
-  <li>Click <b>Select N Group</b>. This clears your current selection and turns on box select.</li>
-  <li>Box-select elements in the view, or select them in the Selection Tree. The window shows how many clashes they have in this test.</li>
-  <li>To combine several picks, click <b>Add selection</b> after each one. <b>Clear</b> forgets the added elements.</li>
-  <li>Under <b>Group</b>, type a new name or pick an existing group to add to. If you leave it blank, the group is named with the time.</li>
-  <li>Click <b>Group</b>. The window stays open so you can make the next group.</li>
+  <li><b>Pick trades.</b> Tick model files, selection sets or search sets. <b>Add as one trade</b> combines everything ticked, and <b>Add each as a trade</b> makes one trade for each. You can change a trade's code, which is used in the test names.</li>
+  <li><b>Tick the pairs to clash.</b> Each ticked box becomes one clash test. Click the box around a tick to change that pair's type and tolerance.</li>
+  <li><b>Check, then build.</b> The list shows which tests will be created, updated or skipped. Click <b>Build tests</b>.</li>
 </ol>
-<p><kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes the grouping. When you close the window, Navisworks goes back to the tool you were using.</p>
+<p>A pair that already has a test is updated, not duplicated. Its results stay, but they are out of date until the test runs again. Tests for unticked pairs are left alone. A pair is skipped if one of its files or sets isn't in the model.</p>
+
+<h3>Colors in the grid</h3>
+<table>
+  <tr><th>Color</th><th>Test type</th></tr>
+  <tr><td>Blue</td><td>Hard. <code>HC</code> means hard (conservative).</td></tr>
+  <tr><td>Amber, <code>C</code></td><td>Clearance</td></tr>
+  <tr><td>Grey, <code>D</code></td><td>Duplicate</td></tr>
+</table>
+
+<h3>Settings</h3>
+<ul>
+  <li><b>New ticks:</b> the type, tolerance and units used when you tick a pair.</li>
+  <li><b>Test name:</b> <code>{n}</code> is the number, and <code>{A}</code> and <code>{B}</code> are the trade codes.</li>
+  <li><b>Folder:</b> the Clash Detective folder for new tests. Leave it empty for the top level.</li>
+  <li><b>Copy rules from:</b> uses the ignore rules and composite setting of a test you already have.</li>
+  <li><b>Run the tests after building:</b> runs them straight away.</li>
+  <li><b>Rename matching tests to the pattern:</b> also renames tests you already have for the same pairs.</li>
+</ul>
+
+<h3>Saving and sharing a matrix</h3>
+<p>Type a name and click <b>Save</b> to use the matrix again in any model on this PC. Use <b>Export…</b> and <b>Import…</b> to share it as a file.</p>
 </section>
 
 <section id="group-clashes">
@@ -135,6 +153,33 @@
 </ul>
 </section>
 
+<section id="clash-n-group">
+<h2><img src="images/RerunAndGroupClashesButton.png" alt="">Clash N Group</h2>
+<p>Runs every clash test in the model, then groups the new clashes. Some messages call this command <b>Run All Clashes</b>.</p>
+<ol>
+  <li>Click <b>Clash N Group</b>. A message shows how many tests will run and which rules they will use.</li>
+  <li>Choose <b>Yes</b> to run and group, or <b>No</b> to run only.</li>
+  <li>When it finishes, you see the number of open clashes before and after, and what was grouped.</li>
+</ol>
+<p>Each test uses its own remembered rules. A test without any uses the last rules you grouped with in this model. If nothing is remembered yet, the tests run without grouping, so use <a href="#group-clashes">Group Clashes</a> once first.</p>
+<p>Existing groups, comments and assignments stay as they are.</p>
+<p class="note">On big models this can take a few minutes, and Navisworks doesn't respond until it finishes.</p>
+</section>
+
+<section id="select-and-group">
+<h2><img src="images/SelectAndGroupButton.png" alt="">Select N Group</h2>
+<p>Pick elements in the model and put all their clashes into one group.</p>
+<ol>
+  <li>In Clash Detective, open the test you want to group. The window follows it.</li>
+  <li>Click <b>Select N Group</b>. This clears your current selection and turns on box select.</li>
+  <li>Box-select elements in the view, or select them in the Selection Tree. The window shows how many clashes they have in this test.</li>
+  <li>To combine several picks, click <b>Add selection</b> after each one. <b>Clear</b> forgets the added elements.</li>
+  <li>Under <b>Group</b>, type a new name or pick an existing group to add to. If you leave it blank, the group is named with the time.</li>
+  <li>Click <b>Group</b>. The window stays open so you can make the next group.</li>
+</ol>
+<p><kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes the grouping. When you close the window, Navisworks goes back to the tool you were using.</p>
+</section>
+
 <section id="renumber-groups">
 <h2><img src="images/RenumberButton.png" alt="">Renumber Groups</h2>
 <p>Gives groups you made by hand, and single clashes if you like, the same numbers and names as Group Clashes. Only names change. Status, comments and assignments stay as they are.</p>
@@ -150,51 +195,6 @@
   <li><b>Check the new names.</b> Untick any row you want to leave alone, then click <b>Rename</b>.</li>
 </ol>
 <p>To undo everything, close the window and press <kbd>Ctrl</kbd>+<kbd>Z</kbd>.</p>
-</section>
-
-<section id="clash-n-group">
-<h2><img src="images/RerunAndGroupClashesButton.png" alt="">Clash N Group</h2>
-<p>Runs every clash test in the model, then groups the new clashes. Some messages call this command <b>Run All Clashes</b>.</p>
-<ol>
-  <li>Click <b>Clash N Group</b>. A message shows how many tests will run and which rules they will use.</li>
-  <li>Choose <b>Yes</b> to run and group, or <b>No</b> to run only.</li>
-  <li>When it finishes, you see the number of open clashes before and after, and what was grouped.</li>
-</ol>
-<p>Each test uses its own remembered rules. A test without any uses the last rules you grouped with in this model. If nothing is remembered yet, the tests run without grouping, so use <a href="#group-clashes">Group Clashes</a> once first.</p>
-<p>Existing groups, comments and assignments stay as they are.</p>
-<p class="note">On big models this can take a few minutes, and Navisworks doesn't respond until it finishes.</p>
-</section>
-
-<section id="clash-matrix">
-<h2><img src="images/ClashMatrixButton.png" alt="">Clash Matrix</h2>
-<p>Builds and updates clash tests from a grid of trades, so you don't have to set up each test by hand.</p>
-<ol>
-  <li><b>Pick trades.</b> Tick model files, selection sets or search sets. <b>Add as one trade</b> combines everything ticked, and <b>Add each as a trade</b> makes one trade for each. You can change a trade's code, which is used in the test names.</li>
-  <li><b>Tick the pairs to clash.</b> Each ticked box becomes one clash test. Click the box around a tick to change that pair's type and tolerance.</li>
-  <li><b>Check, then build.</b> The list shows which tests will be created, updated or skipped. Click <b>Build tests</b>.</li>
-</ol>
-<p>A pair that already has a test is updated, not duplicated. Its results stay, but they are out of date until the test runs again. Tests for unticked pairs are left alone. A pair is skipped if one of its files or sets isn't in the model.</p>
-
-<h3>Colors in the grid</h3>
-<table>
-  <tr><th>Color</th><th>Test type</th></tr>
-  <tr><td>Blue</td><td>Hard. <code>HC</code> means hard (conservative).</td></tr>
-  <tr><td>Amber, <code>C</code></td><td>Clearance</td></tr>
-  <tr><td>Grey, <code>D</code></td><td>Duplicate</td></tr>
-</table>
-
-<h3>Settings</h3>
-<ul>
-  <li><b>New ticks:</b> the type, tolerance and units used when you tick a pair.</li>
-  <li><b>Test name:</b> <code>{n}</code> is the number, and <code>{A}</code> and <code>{B}</code> are the trade codes.</li>
-  <li><b>Folder:</b> the Clash Detective folder for new tests. Leave it empty for the top level.</li>
-  <li><b>Copy rules from:</b> uses the ignore rules and composite setting of a test you already have.</li>
-  <li><b>Run the tests after building:</b> runs them straight away.</li>
-  <li><b>Rename matching tests to the pattern:</b> also renames tests you already have for the same pairs.</li>
-</ul>
-
-<h3>Saving and sharing a matrix</h3>
-<p>Type a name and click <b>Save</b> to use the matrix again in any model on this PC. Use <b>Export…</b> and <b>Import…</b> to share it as a file.</p>
 </section>
 
 <section id="export-clashes">

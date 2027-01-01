@@ -13,11 +13,11 @@ To remove it, use Windows **Settings › Apps**.
 
 | Button | What it does |
 |---|---|
-| **Select N Group** | Box-select model items in the view and group their clashes. |
-| **Group Clashes** | Group clashes by level, grid, distance, element, property and more, in any combination. Preview first, number the groups, save presets. Each test can remember its own rules. |
-| **Renumber Groups** | Give groups made by hand, and single clashes, the same numbering and names. |
-| **Clash N Group** | Run every clash test, then group the new clashes by each test's rules. Existing groups, comments and assignments stay as they are. |
 | **Clash Matrix** | Build and update clash tests from a trade-by-trade grid, using model files or selection sets. |
+| **Group Clashes** | Group clashes by level, grid, distance, element, property and more, in any combination. Preview first, number the groups, save presets. Each test can remember its own rules. |
+| **Clash N Group** | Run every clash test, then group the new clashes by each test's rules. Existing groups, comments and assignments stay as they are. |
+| **Select N Group** | Box-select model items in the view and group their clashes. |
+| **Renumber Groups** | Give groups made by hand, and single clashes, the same numbering and names. |
 | **Export Clashes** | Export the elements in chosen clashes to XML, with their Revit IDs. |
 | **Check for Updates** | Changes to **Update Available** when a new version is out. Click to see what's new and download it. |
 
