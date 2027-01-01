@@ -59,9 +59,6 @@ public static class ClashExportReader
             if (testNode.Children.Count > 0) roots.Add(testNode);
             progress.Finish(row, Clashes(records.Count - before));
         }
-
-        progress.Step = "Reading saved viewpoints…";
-        yield return null;
     }
 
     public static string Clashes(int n) => n == 1 ? "1 clash" : $"{n:N0} clashes";
@@ -83,42 +80,58 @@ public static class ClashExportReader
     }
 
     /// <summary>
-    /// The saved viewpoint folders, with each viewpoint matched to the clash or group it was made
-    /// from (see <see cref="ViewpointMatcher"/>). A viewpoint of a group lists the group's clashes.
+    /// The saved viewpoint folders. Each viewpoint is matched to the clash or group it is named after
+    /// (see <see cref="ViewpointMatcher"/>), or else to the one its camera looks at
+    /// (<see cref="ViewpointLocator"/>). Fills <paramref name="roots"/>, yielding after each viewpoint.
     /// </summary>
-    public static List<ExportNode> ReadViewpointTree(Document doc, List<ClashRecord> records)
+    public static IEnumerable ReadViewpointTree(Document doc, List<ExportNode> roots, List<ClashRecord> records, JobProgress progress)
     {
-        var matcher = new ViewpointMatcher(records);
-        var clashGuids = new HashSet<Guid>(records.SelectMany(r => new[] { r.ClashGuid, r.GroupGuid }).Where(g => g != Guid.Empty));
-        int groups = 0, single = 0, unmatched = 0, sharedGuids = 0;
-        var roots = new List<ExportNode>();
-        GroupItem root;
-        try { root = doc.SavedViewpoints.RootItem; }
-        catch (Exception ex)
-        {
-            Logger.Error("Reading saved viewpoints failed.", ex);
-            return roots;
-        }
+        progress.Step = "Finding the clashes in your saved viewpoints…";
+        yield return null;
 
-        void Walk(GroupItem folder, ExportNode into, List<string> path)
+        GroupItem root = null;
+        try { root = doc.SavedViewpoints.RootItem; }
+        catch (Exception ex) { Logger.Error("Reading saved viewpoints failed.", ex); }
+        if (root == null) yield break;
+
+        var matcher = new ViewpointMatcher(records);
+        var locator = new ViewpointLocator(records);
+        int byName = 0, byCamera = 0, none = 0;
+
+        IEnumerable Walk(GroupItem folder, ExportNode into, List<string> path)
         {
             foreach (SavedItem item in folder.Children)
             {
-                if (clashGuids.Contains(item.Guid)) sharedGuids++;
                 if (item is SavedViewpoint vp)
                 {
                     var match = matcher.Match(vp.DisplayName, path);
-                    if (match.IsGroup) groups++;
-                    else if (match.Clashes.Count > 0) single++;
-                    else if (++unmatched <= 25)
-                        Logger.Info($"Export Clashes: viewpoint '{string.Join(" / ", path.Concat(new[] { vp.DisplayName }))}': {match.Problem}.");
-                    var node = ViewpointNode(vp.DisplayName, match);
+                    ExportNode node;
+                    if (match.Clashes.Count > 0)
+                    {
+                        byName++;
+                        node = NamedViewpoint(vp.DisplayName, match);
+                    }
+                    else
+                    {
+                        var seen = locator.Find(vp, match.Candidates ?? records, out string about);
+                        if (seen.Count > 0) byCamera++; else none++;
+                        if (byCamera + none <= 100)
+                            Logger.Info($"Export Clashes: viewpoint '{string.Join(" / ", path.Concat(new[] { vp.DisplayName }))}': "
+                                + (seen.Count > 0 ? $"likely '{seen[0].Clashes[0].TestName} / {seen[0].Name}'" : "nothing found") + $" ({about}).");
+                        node = seen.Count > 0
+                            ? SeenViewpoint(vp.DisplayName, seen)
+                            : new ExportNode(ExportNodeKind.Viewpoint, vp.DisplayName, null, false,
+                                match.Candidates != null ? match.Problem : "no clash in view");
+                    }
                     if (into != null) into.Add(node); else roots.Add(node);
+                    progress.Count = $"{byName + byCamera + none:N0} viewpoints read";
+                    yield return null;
                 }
                 else if (item is GroupItem sub)
                 {
                     var subNode = new ExportNode(ExportNodeKind.Folder, sub.DisplayName);
-                    Walk(sub, subNode, new List<string>(path) { sub.DisplayName ?? string.Empty });
+                    foreach (var _ in Walk(sub, subNode, new List<string>(path) { sub.DisplayName ?? string.Empty }))
+                        yield return null;
                     if (subNode.Children.Count == 0) continue;
                     if (into != null) into.Add(subNode); else roots.Add(subNode);
                 }
@@ -126,22 +139,36 @@ public static class ClashExportReader
             }
         }
 
-        Walk(root, null, new List<string>());
-        Logger.Info($"Export Clashes: {groups} viewpoints match a group, {single} a clash, {unmatched} nothing. Viewpoints or folders with a clash's GUID: {sharedGuids}.");
-        if (unmatched > 0 && records.FirstOrDefault(r => r.GroupName != null) is { } sample)
-            Logger.Info($"Export Clashes: for comparison, a group is '{sample.TestName} / {sample.GroupName}'.");
-        return roots;
+        foreach (var _ in Walk(root, null, new List<string>())) yield return null;
+        Logger.Info($"Export Clashes: viewpoints matched by name {byName}, by camera {byCamera}, not at all {none}.");
     }
 
-    private static ExportNode ViewpointNode(string name, ViewpointMatch match)
+    private static ExportNode NamedViewpoint(string name, ViewpointMatch match)
     {
-        if (match.Clashes.Count == 0)
-            return new ExportNode(ExportNodeKind.Viewpoint, name, null, false, match.Problem);
         if (!match.IsGroup)
             return new ExportNode(ExportNodeKind.Viewpoint, name, match.Clashes[0]);
 
         var node = new ExportNode(ExportNodeKind.Viewpoint, name);
         foreach (var r in match.Clashes) node.Add(new ExportNode(ExportNodeKind.Clash, r.ClashName, r));
+        return node;
+    }
+
+    /// <summary>The best match first, then the alternatives. Ticking the viewpoint ticks the best match.</summary>
+    private static ExportNode SeenViewpoint(string name, List<SeenItem> seen)
+    {
+        var node = new ExportNode(ExportNodeKind.Viewpoint, name) { Likely = $"likely {seen[0].Name}" };
+        foreach (var item in seen)
+        {
+            ExportNode child;
+            if (item.IsGroup)
+            {
+                child = new ExportNode(ExportNodeKind.Group, item.Name);
+                foreach (var r in item.Clashes) child.Add(new ExportNode(ExportNodeKind.Clash, r.ClashName, r));
+            }
+            else child = new ExportNode(ExportNodeKind.Clash, item.Name, item.Clashes[0]);
+            child.IsAlternative = !ReferenceEquals(item, seen[0]);
+            node.Add(child);
+        }
         return node;
     }
 }

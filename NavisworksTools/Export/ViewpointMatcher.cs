@@ -15,11 +15,14 @@ public sealed class ViewpointMatch
     public IReadOnlyList<ClashRecord> Clashes { get; set; } = Array.Empty<ClashRecord>();
     public bool IsGroup { get; set; }
     public string Problem { get; set; }
+
+    /// <summary>The clashes that share the name, when it fits more than one clash or group; else null.</summary>
+    public IReadOnlyList<ClashRecord> Candidates { get; set; }
 }
 
 /// <summary>
-/// Finds the clash or clash group a saved viewpoint was made from. Saved viewpoints store no
-/// element list, so names are all there is: viewpoints made from Clash Detective carry the name of
+/// Finds the clash or clash group a saved viewpoint was made from, by name. (When the name doesn't
+/// say, <see cref="ViewpointLocator"/> goes by the camera.) Viewpoints made from Clash Detective carry the name of
 /// the clash or group, often with something added (" - Overview"), and sit in folders named after the
 /// test and sometimes the group. A viewpoint has a GUID, but its own, not the clash's. The same names turn up in many
 /// tests, so the folder decides which test is meant.
@@ -94,13 +97,13 @@ public sealed class ViewpointMatcher
             }
             return clashes.Count == 1
                 ? new ViewpointMatch { Clashes = clashes }
-                : new ViewpointMatch { Problem = $"{clashes.Count} clashes share this name" };
+                : new ViewpointMatch { Problem = $"{clashes.Count} clashes share this name", Candidates = clashes };
         }
 
         private static ViewpointMatch Group(Dictionary<string, List<List<ClashRecord>>> byName, string key)
             => !byName.TryGetValue(key, out var groups) ? null
             : groups.Count == 1 ? new ViewpointMatch { Clashes = groups[0], IsGroup = true }
-            : new ViewpointMatch { Problem = $"{groups.Count} groups share this name" };
+            : new ViewpointMatch { Problem = $"{groups.Count} groups share this name", Candidates = groups.SelectMany(g => g).ToList() };
     }
 
     /// <summary>Upper/lower case and spacing don't count.</summary>

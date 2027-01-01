@@ -8,7 +8,7 @@ namespace NavisworksClashGrouping.Export;
 
 /// <summary>
 /// "Export Clashes" window: pick clashes from Clash Detective (default tab) or from saved
-/// viewpoints that match a clash or group, filter by status and assignee, and write the XML.
+/// viewpoints (by their name or what they show), filter by status and assignee, and write the XML.
 /// One instance at a time; it stays open so several exports can be made in a row.
 /// </summary>
 public partial class ClashExportWindow : Window

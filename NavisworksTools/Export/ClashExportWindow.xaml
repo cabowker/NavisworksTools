@@ -117,6 +117,7 @@
                 <TextBlock x:Name="NameText" Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis"
                            VerticalAlignment="Center"/>
                 <TextBlock Grid.Column="2" Text="{Binding Detail}" Margin="12,0,4,0" VerticalAlignment="Center"
+                           MaxWidth="280" TextTrimming="CharacterEllipsis" ToolTip="{Binding Detail}"
                            Foreground="{StaticResource Muted}" FontSize="11.5"/>
             </Grid>
             <HierarchicalDataTemplate.Triggers>
@@ -125,7 +126,7 @@
                 </DataTrigger>
                 <DataTrigger Binding="{Binding IsEnabled}" Value="False">
                     <Setter TargetName="Row" Property="Opacity" Value="0.5"/>
-                    <Setter TargetName="Row" Property="ToolTip" Value="This viewpoint's name doesn't match a clash or group, so there are no elements to export."/>
+                    <Setter TargetName="Row" Property="ToolTip" Value="No clash is in this viewpoint's view, so there are no elements to export."/>
                 </DataTrigger>
             </HierarchicalDataTemplate.Triggers>
         </HierarchicalDataTemplate>

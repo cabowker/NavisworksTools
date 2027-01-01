@@ -128,10 +128,12 @@ public sealed class ClashExportViewModel : ObservableBase
         {
             var records = new List<ClashRecord>();
             var clashRoots = new List<ExportNode>();
+            var viewpointRoots = new List<ExportNode>();
             var progress = new JobProgress();
             var clock = Stopwatch.StartNew();
             if (!Ui.ProgressWindow.Run(Owner, "Export Clashes", progress,
-                    ClashExportReader.ReadClashTree(_doc, clashRoots, records, progress)))
+                    ClashExportReader.ReadClashTree(_doc, clashRoots, records, progress).Cast<object>()
+                        .Concat(ClashExportReader.ReadViewpointTree(_doc, viewpointRoots, records, progress).Cast<object>())))
             {
                 Logger.Info($"Export Clashes: reading cancelled after {records.Count} clashes, {clock.ElapsedMilliseconds} ms.");
                 SetMessage("Refresh cancelled. The list hasn't changed.", true);
@@ -149,7 +151,7 @@ public sealed class ClashExportViewModel : ObservableBase
                 ViewpointRoots.Clear();
 
                 foreach (var n in clashRoots) ClashRoots.Add(n);
-                foreach (var n in ClashExportReader.ReadViewpointTree(_doc, _records)) ViewpointRoots.Add(n);
+                foreach (var n in viewpointRoots) ViewpointRoots.Add(n);
                 foreach (var n in ClashRoots.Concat(ViewpointRoots).SelectMany(r => r.SelfAndDescendants()))
                     n.PropertyChanged += OnNodeChanged;
 
@@ -179,7 +181,7 @@ public sealed class ClashExportViewModel : ObservableBase
                     .Count(n => n.Kind == ExportNodeKind.Viewpoint);
                 ViewpointNote = vps == 0
                     ? "No saved viewpoints in this file."
-                    : $"{matched} of {vps} viewpoints match a clash or group by name. Only those can be exported: a saved viewpoint does not record which elements it shows.";
+                    : $"Clashes found for {matched} of {vps} viewpoints. \"Likely\" means the clash nearest the center of the view: expand the viewpoint to check it or tick others close by.";
 
                 ApplyFilter();
                 if (_records.Count == 0)

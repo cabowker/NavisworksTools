@@ -21,11 +21,20 @@ public sealed class ExportNode : ObservableBase
     public ExportNode Parent { get; private set; }
     public ObservableCollection<ExportNode> Children { get; } = new();
 
-    /// <summary>False for a viewpoint that matches no clash or group: shown greyed out, never exported.</summary>
+    /// <summary>False for a viewpoint with no clash to export: shown greyed out.</summary>
     public bool IsEnabled { get; }
 
     /// <summary>Why a disabled row cannot be exported.</summary>
     public string Note { get; }
+
+    /// <summary>
+    /// An alternative listed under a viewpoint whose clash was found from its camera. Ticking the
+    /// viewpoint leaves it alone; the user can tick it.
+    /// </summary>
+    public bool IsAlternative { get; set; }
+
+    /// <summary>What a viewpoint's camera shows, such as "likely 0004 - Level 2"; goes before the count.</summary>
+    public string Likely { get; set; }
 
     public ExportNode(ExportNodeKind kind, string name, ClashRecord record = null, bool enabled = true, string note = null)
     {
@@ -80,7 +89,11 @@ public sealed class ExportNode : ObservableBase
             if (IsEnabled) SetChecked(value);
             return;
         }
-        foreach (var c in Children.Where(c => c.Counts)) c.SetCheckedDown(value);
+        var rows = Children.Where(c => c.Counts).ToList();
+        // Unticking clears everything. Ticking takes the best match, or the next best if a filter hides it.
+        if (value && rows.Any(c => c.IsAlternative))
+            rows = rows.Any(c => !c.IsAlternative) ? rows.Where(c => !c.IsAlternative).ToList() : rows.Take(1).ToList();
+        foreach (var c in rows) c.SetCheckedDown(value);
         Recalc();
     }
 
@@ -94,10 +107,10 @@ public sealed class ExportNode : ObservableBase
     {
         if (IsLeaf) return;
         var shown = Children.Where(c => c.Counts).ToList();
-        bool? state = shown.Count == 0 ? false
-            : shown.All(c => c._isChecked == true) ? true
-            : shown.All(c => c._isChecked == false) ? false
-            : null;
+        var main = shown.Where(c => !c.IsAlternative).ToList();
+        bool? state = shown.All(c => c._isChecked == false) ? false
+            : main.Count > 0 ? main.All(c => c._isChecked == true) ? true : null
+            : shown.Any(c => c._isChecked == true) ? true : null; // only alternatives: any one will do
         SetChecked(state);
     }
 
@@ -126,9 +139,16 @@ public sealed class ExportNode : ObservableBase
             return IsVisible && IsEnabled ? 1 : 0;
         }
 
-        int n = Children.Sum(c => c.ApplyFilter(keep, showDisabled));
+        // Alternatives are filtered too, but not counted: ticking this row doesn't tick them.
+        int n = 0;
+        foreach (var c in Children)
+        {
+            int shown = c.ApplyFilter(keep, showDisabled);
+            if (!c.IsAlternative) n += shown;
+        }
         IsVisible = Children.Any(c => c.IsVisible);
-        Detail = n == 1 ? "1 clash" : $"{n} clashes";
+        string count = n == 1 ? "1 clash" : $"{n} clashes";
+        Detail = Likely == null ? count : n == 0 ? "see the clashes below" : $"{Likely} · {count}";
         Recalc();
         return n;
     }
